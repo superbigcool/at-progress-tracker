@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appalachian Trail progress</title>
+  <meta name="description" content="Section-hiking progress on the Appalachian Trail: map, miles done and left, and per-state progress.">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="viz-root">
+    <header class="hero">
+      <p class="eyebrow">Appalachian Trail · section hiking</p>
+      <h1><span id="hero-miles">–</span> <span class="hero-unit">miles hiked</span></h1>
+      <p class="hero-sub"><span id="hero-pct">–</span> of the <span id="hero-length">–</span>-mile trail, Georgia to Maine</p>
+      <div class="meter" role="img" id="overall-meter" aria-label="">
+        <div class="meter-fill" id="overall-fill"></div>
+      </div>
+    </header>
+
+    <section class="tiles" aria-label="Summary">
+      <div class="tile"><p class="tile-label">Miles left</p><p class="tile-value" id="t-left">–</p></div>
+      <div class="tile"><p class="tile-label">Sections hiked</p><p class="tile-value" id="t-sections">–</p></div>
+      <div class="tile"><p class="tile-label">Days on trail</p><p class="tile-value" id="t-days">–</p></div>
+      <div class="tile"><p class="tile-label">Average pace</p><p class="tile-value"><span id="t-pace">–</span> <span class="tile-unit">mi/day</span></p></div>
+      <div class="tile"><p class="tile-label">Average section</p><p class="tile-value"><span id="t-avgsec">–</span> <span class="tile-unit">mi</span></p></div>
+      <div class="tile"><p class="tile-label">Longest section</p><p class="tile-value"><span id="t-longest">–</span> <span class="tile-unit">mi</span></p></div>
+    </section>
+
+    <section class="card map-card" aria-labelledby="map-title">
+      <div class="card-head">
+        <h2 id="map-title">Where I've hiked</h2>
+        <ul class="legend" aria-label="Legend">
+          <li><span class="key key-done"></span>Hiked</li>
+          <li><span class="key key-todo"></span>Still to hike</li>
+        </ul>
+      </div>
+      <div id="map" role="region" aria-label="Map of the Appalachian Trail with hiked stretches highlighted"></div>
+      <p class="note" id="stretch-note"></p>
+    </section>
+
+    <section class="card" aria-labelledby="states-title">
+      <div class="card-head">
+        <h2 id="states-title">Progress by state</h2>
+        <button type="button" class="link-btn" id="toggle-table" aria-expanded="false" aria-controls="state-table-wrap">Show table</button>
+      </div>
+      <p class="note">South to north. Select a state to see it on the map. Miles where the trail follows a state line count toward both states.</p>
+      <ol class="state-bars" id="state-bars"></ol>
+      <div id="state-table-wrap" hidden>
+        <table class="state-table">
+          <thead><tr><th scope="col">State</th><th scope="col">Trail miles</th><th scope="col">Hiked</th><th scope="col">Left</th><th scope="col">Done</th></tr></thead>
+          <tbody id="state-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p>Trail line: National Park Service, Appalachian National Scenic Trail official centerline. State lines: U.S. Census Bureau TIGERweb. Mile markers follow the guidebook (2,197.4 miles total), so positions on the map are approximate.</p>
+    </footer>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>

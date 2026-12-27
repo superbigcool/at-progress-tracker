@@ -1,0 +1,164 @@
+/* Roles, not raw colors: light and dark values swap in one place. */
+.viz-root, .tooltip {
+  color-scheme: light;
+  --page:           #f9f9f9;
+  --surface-1:      #ffffff;
+  --text-primary:   #191919;
+  --text-secondary: #666666;
+  --grid:           #e7e7e7;
+  --axis:           #c2c2c2;
+  --border:         rgba(11, 11, 11, 0.10);
+  --done:           #257de0;   /* series 1, blue 450 */
+  --todo:           #9a9a9a;   /* recessive gray for trail not yet hiked (map line) */
+  --todo-track:     #e3e3e3;   /* same meaning as a bar track */
+  --complete-text:  #006c10;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) :is(.viz-root, .tooltip) {
+    color-scheme: dark;
+    --page:           #0b0b0b;
+    --surface-1:      #191919;
+    --text-primary:   #efefef;
+    --text-secondary: #9c9c9c;
+    --grid:           #303030;
+    --axis:           #474747;
+    --border:         rgba(255, 255, 255, 0.10);
+    --done:           #338ced;
+    --todo:           #6b6b6b;
+    --todo-track:     #383838;
+    --complete-text:  #53c556;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.45;
+}
+.viz-root {
+  background: var(--page);
+  color: var(--text-primary);
+  min-height: 100vh;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+}
+body { background: #f9f9f9; }
+@media (prefers-color-scheme: dark) { body { background: #0b0b0b; } }
+
+h1, h2, p { margin: 0; }
+
+/* Hero */
+.hero { margin-bottom: 24px; }
+.eyebrow { color: var(--text-secondary); font-size: 14px; margin-bottom: 4px; }
+.hero h1 { font-size: 56px; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; }
+.hero-unit { font-size: 24px; font-weight: 500; color: var(--text-secondary); letter-spacing: 0; }
+.hero-sub { color: var(--text-secondary); font-size: 16px; margin-top: 6px; }
+.meter {
+  margin-top: 16px; height: 8px; border-radius: 4px;
+  background: var(--todo-track); overflow: hidden;
+}
+.meter-fill { height: 100%; width: 0; background: var(--done); border-radius: 4px; }
+
+/* Stat tiles */
+.tiles {
+  display: grid; gap: 12px; margin-bottom: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.tile {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px 16px;
+}
+.tile-label { color: var(--text-secondary); font-size: 13px; }
+.tile-value { font-size: 26px; font-weight: 600; margin-top: 2px; }
+.tile-unit { font-size: 14px; font-weight: 500; color: var(--text-secondary); }
+
+/* Cards */
+.card {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 12px; padding: 18px 18px 20px; margin-bottom: 24px;
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.card h2 { font-size: 18px; font-weight: 600; }
+.note { color: var(--text-secondary); font-size: 13px; margin-top: 8px; }
+
+/* Legend */
+.legend { list-style: none; display: flex; gap: 16px; margin: 0; padding: 0; font-size: 13px; color: var(--text-secondary); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.key { display: inline-block; width: 18px; height: 0; border-top: 2px solid; border-radius: 2px; }
+.key-done { border-top: 4px solid var(--done); }
+.key-todo { border-top-color: var(--todo); }
+
+/* Map */
+#map { height: 560px; border-radius: 8px; background: var(--surface-1); }
+@media (max-width: 640px) { #map { height: 440px; } .hero h1 { font-size: 44px; } }
+.leaflet-container { font: inherit; }
+.leaflet-bar a, .leaflet-bar button {
+  background: var(--surface-1) !important; color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+.leaflet-bar { border: 1px solid var(--border) !important; box-shadow: none !important; }
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface-1) 80%, transparent) !important;
+  color: var(--text-secondary) !important; font-size: 11px;
+}
+.leaflet-control-attribution a { color: var(--text-secondary) !important; }
+.leaflet-tooltip.map-label {
+  background: transparent; border: 0; box-shadow: none; padding: 0;
+  color: var(--text-primary); font-size: 12px; font-weight: 600;
+  text-shadow: 0 0 3px var(--surface-1), 0 0 3px var(--surface-1), 0 0 3px var(--surface-1);
+}
+.leaflet-tooltip.map-label::before { display: none; }
+
+/* State bars */
+.state-bars { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; }
+.state-row {
+  display: grid; grid-template-columns: 128px 1fr 76px; align-items: center; gap: 12px;
+  padding: 6px 8px; border-radius: 6px; cursor: pointer;
+  background: none; border: 0; width: 100%; text-align: left; font: inherit; color: inherit;
+}
+.state-row:hover, .state-row:focus-visible, .state-row[aria-pressed="true"] { background: var(--page); }
+.state-row:focus-visible { outline: 2px solid var(--done); outline-offset: -2px; }
+.state-name { font-size: 14px; }
+.state-track { position: relative; height: 12px; }
+.state-bar {
+  position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0;
+  background: var(--todo-track);
+}
+.state-bar-done { background: var(--done); }
+.state-val { font-size: 13px; color: var(--text-secondary); text-align: right; font-variant-numeric: tabular-nums; }
+.state-val.complete { color: var(--complete-text); font-weight: 600; }
+@media (max-width: 640px) { .state-row { grid-template-columns: 116px 1fr 60px; gap: 8px; } .state-name { font-size: 13px; } }
+
+/* Table view */
+.link-btn {
+  background: none; border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text-primary); font: inherit; font-size: 13px; padding: 4px 10px; cursor: pointer;
+}
+.link-btn:hover { background: var(--page); }
+#state-table-wrap { overflow-x: auto; }
+@media (max-width: 640px) {
+  .state-table { font-size: 13px; }
+  .state-table th, .state-table td { padding: 6px 4px; }
+}
+.state-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+.state-table th, .state-table td { padding: 6px 8px; border-bottom: 1px solid var(--grid); text-align: right; font-variant-numeric: tabular-nums; }
+.state-table th:first-child, .state-table td:first-child { text-align: left; }
+.state-table th { color: var(--text-secondary); font-weight: 500; }
+
+/* Tooltip */
+.tooltip {
+  position: fixed; z-index: 1000; pointer-events: none;
+  background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  padding: 8px 10px; font-size: 13px; line-height: 1.4; max-width: 240px;
+}
+.tooltip strong { font-weight: 600; }
+.tooltip .muted { color: var(--text-secondary); }
+
+.foot { color: var(--text-secondary); font-size: 12px; margin-top: 8px; }

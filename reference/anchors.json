@@ -1,0 +1,8 @@
+[
+  {"mile": 166.6,  "lon": -83.8063, "lat": 35.4513, "place": "Fontana Dam"},
+  {"mile": 241.8,  "lon": -83.1166, "lat": 35.7743, "place": "Davenport Gap"},
+  {"mile": 470.7,  "crossing": "TN>VA", "place": "Tennessee / Virginia line"},
+  {"mile": 1026.1, "crossing": "WV>MD", "place": "Potomac River at Harpers Ferry"},
+  {"mile": 1067.7, "crossing": "MD>PA", "place": "Pen Mar (Mason-Dixon line)"},
+  {"mile": 1298.1, "crossing": "PA>NJ", "place": "Delaware River at Delaware Water Gap"}
+]

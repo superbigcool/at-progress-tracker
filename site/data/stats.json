@@ -1,0 +1,159 @@
+{
+  "trail_length": 2197.4,
+  "miles_hiked": 785.0,
+  "trail_miles_covered": 786.5,
+  "miles_remaining": 1410.9,
+  "percent_complete": 35.8,
+  "sections": 16,
+  "trail_days": 57,
+  "avg_miles_per_day": 13.8,
+  "avg_section_miles": 49.1,
+  "longest_section_miles": 104.9,
+  "states": [
+    {
+      "state": "GA",
+      "name": "Georgia",
+      "miles": 77.4,
+      "done": 0.0,
+      "left": 77.4,
+      "percent": 0.0,
+      "shared_border_miles": 0
+    },
+    {
+      "state": "NC",
+      "name": "North Carolina",
+      "miles": 298.2,
+      "done": 75.2,
+      "left": 223.0,
+      "percent": 25.2,
+      "shared_border_miles": 168.7
+    },
+    {
+      "state": "TN",
+      "name": "Tennessee",
+      "miles": 263.9,
+      "done": 67.6,
+      "left": 196.3,
+      "percent": 25.6,
+      "shared_border_miles": 168.7
+    },
+    {
+      "state": "VA",
+      "name": "Virginia",
+      "miles": 552.1,
+      "done": 552.1,
+      "left": 0.0,
+      "percent": 100.0,
+      "shared_border_miles": 25.4
+    },
+    {
+      "state": "WV",
+      "name": "West Virginia",
+      "miles": 28.8,
+      "done": 28.8,
+      "left": 0.0,
+      "percent": 100.0,
+      "shared_border_miles": 25.4
+    },
+    {
+      "state": "MD",
+      "name": "Maryland",
+      "miles": 41.5,
+      "done": 41.5,
+      "left": 0.0,
+      "percent": 100.0,
+      "shared_border_miles": 0
+    },
+    {
+      "state": "PA",
+      "name": "Pennsylvania",
+      "miles": 230.4,
+      "done": 114.3,
+      "left": 116.1,
+      "percent": 49.6,
+      "shared_border_miles": 0
+    },
+    {
+      "state": "NJ",
+      "name": "New Jersey",
+      "miles": 71.8,
+      "done": 0.0,
+      "left": 71.8,
+      "percent": 0.0,
+      "shared_border_miles": 8.8
+    },
+    {
+      "state": "NY",
+      "name": "New York",
+      "miles": 102.6,
+      "done": 0.0,
+      "left": 102.6,
+      "percent": 0.0,
+      "shared_border_miles": 11.7
+    },
+    {
+      "state": "CT",
+      "name": "Connecticut",
+      "miles": 49.7,
+      "done": 0.0,
+      "left": 49.7,
+      "percent": 0.0,
+      "shared_border_miles": 2.9
+    },
+    {
+      "state": "MA",
+      "name": "Massachusetts",
+      "miles": 90.7,
+      "done": 0.0,
+      "left": 90.7,
+      "percent": 0.0,
+      "shared_border_miles": 0
+    },
+    {
+      "state": "VT",
+      "name": "Vermont",
+      "miles": 154.8,
+      "done": 0.0,
+      "left": 154.8,
+      "percent": 0.0,
+      "shared_border_miles": 0
+    },
+    {
+      "state": "NH",
+      "name": "New Hampshire",
+      "miles": 160.8,
+      "done": 0.0,
+      "left": 160.8,
+      "percent": 0.0,
+      "shared_border_miles": 0
+    },
+    {
+      "state": "ME",
+      "name": "Maine",
+      "miles": 280.5,
+      "done": 0.0,
+      "left": 280.5,
+      "percent": 0.0,
+      "shared_border_miles": 0
+    }
+  ],
+  "miles_by_direction": {
+    "N": 185.6,
+    "S": 579.5,
+    "other": 19.9
+  },
+  "completed_ranges": [
+    [
+      166.6,
+      241.8
+    ],
+    [
+      470.7,
+      1067.7
+    ],
+    [
+      1183.8,
+      1298.1
+    ]
+  ]
+}

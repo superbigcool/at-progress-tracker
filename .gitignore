@@ -1,0 +1,9 @@
+.DS_Store
+.venv/
+__pycache__/
+
+# Private: raw source files (Cam's spreadsheet, Health exports, FarOut tracks)
+# and the master data file, which has dates and Cam's rows.
+# Only site/ (totals, averages, map ranges) is meant to be published.
+/data sources/
+/data/
