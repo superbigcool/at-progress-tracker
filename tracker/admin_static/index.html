@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AT tracker admin</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>AT tracker admin</h1>
+      <p class="sub" id="summary">Loading…</p>
+    </div>
+    <div class="actions">
+      <button type="button" id="btn-add">Add section</button>
+      <label class="btn" for="file-xlsx">Upload spreadsheet</label>
+      <input type="file" id="file-xlsx" accept=".xlsx" hidden>
+      <button type="button" id="btn-scan" title="Re-import every spreadsheet in the data sources folder">Scan data sources</button>
+      <button type="button" id="btn-build" class="primary">Rebuild site</button>
+    </div>
+  </header>
+
+  <div id="notice" class="notice" role="status" hidden></div>
+
+  <main>
+    <nav class="tabs" role="tablist" aria-label="Which sections to show">
+      <button type="button" role="tab" data-filter="mine" aria-selected="true">My sections <span class="count" id="c-mine"></span></button>
+      <button type="button" role="tab" data-filter="attention" aria-selected="false">Needs attention <span class="count" id="c-attention"></span></button>
+      <button type="button" role="tab" data-filter="all" aria-selected="false">All spreadsheet rows <span class="count" id="c-all"></span></button>
+    </nav>
+
+    <div class="table-wrap">
+      <table class="sections">
+        <thead>
+          <tr>
+            <th scope="col">Counts</th>
+            <th scope="col">Dates</th>
+            <th scope="col">State</th>
+            <th scope="col" class="num">Mile S</th>
+            <th scope="col" class="num">Mile N</th>
+            <th scope="col" class="num">Miles</th>
+            <th scope="col">Dir</th>
+            <th scope="col">Notes</th>
+            <th scope="col">Source</th>
+            <th scope="col"><span class="sr">Status</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <section class="sources">
+      <h2>Data sources</h2>
+      <ul id="source-files"></ul>
+      <p class="hint">Spreadsheets in <code>data sources/</code>. Uploading a file with the same name keeps the old copy in <code>data sources/previous/</code>. Apple Health and FarOut imports are coming next.</p>
+    </section>
+  </main>
+
+  <dialog id="editor" aria-labelledby="ed-title">
+    <form method="dialog" id="ed-form" novalidate>
+      <header class="ed-head">
+        <h2 id="ed-title">Edit section</h2>
+        <p class="sub" id="ed-sub"></p>
+      </header>
+
+      <fieldset class="include" id="ed-include-set">
+        <legend>Counts toward my progress?</legend>
+        <label><input type="radio" name="include" value="auto"> <span id="ed-auto-label">Automatic</span></label>
+        <label><input type="radio" name="include" value="yes"> Yes, I hiked this</label>
+        <label><input type="radio" name="include" value="no"> No</label>
+      </fieldset>
+
+      <div class="grid" id="ed-fields"></div>
+      <ul class="warn-list" id="ed-warnings"></ul>
+      <p class="error" id="ed-error" role="alert" hidden></p>
+
+      <footer class="ed-foot">
+        <button type="button" id="ed-delete" class="danger" hidden>Delete section</button>
+        <span class="spacer"></span>
+        <button type="button" id="ed-cancel">Cancel</button>
+        <button type="submit" id="ed-save" class="primary">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script src="admin.js"></script>
+</body>
+</html>

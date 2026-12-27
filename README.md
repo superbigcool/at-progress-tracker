@@ -22,6 +22,28 @@ Uses only Python 3's standard library, so there's nothing to install.
 - The public site shows only totals, averages and finished mile ranges: no dates,
   notes or per-hike health data.
 
+## Admin tool (local only)
+
+```bash
+python3 -m tracker admin                # then open http://127.0.0.1:8766
+```
+
+- **My sections / Needs attention / All spreadsheet rows**: review everything,
+  with warnings for mismatched miles, overlaps, missing fields and rows that
+  disappeared from the spreadsheet.
+- Click a row to correct any field. Corrections are highlighted with the
+  original spreadsheet value and a Revert button, and survive re-imports.
+- Mark any row as hiked / not hiked, or leave it automatic ("notes mention Tim").
+- **Add section** for hikes that aren't in the spreadsheet; these can be deleted.
+- **Upload spreadsheet** saves the file to `data sources/` (keeping any older copy
+  in `data sources/previous/`) and imports it. **Scan data sources** re-imports
+  what's already there.
+- **Rebuild site** writes `site/data/stats.json`; then preview, commit and push.
+
+The server listens on 127.0.0.1 only and refuses requests from other sites.
+Every change keeps a backup of the data file in `data/backups/` (last 100).
+`python3 scripts/test_admin.py` smoke-tests a running server.
+
 ## Commands
 
 ```bash

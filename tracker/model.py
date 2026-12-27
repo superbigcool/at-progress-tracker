@@ -19,8 +19,10 @@ Re-importing a source only ever rewrites "imported", so manual edits survive.
 from __future__ import annotations
 
 import json
+import os
 import re
-from datetime import date
+import shutil
+from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,15 +49,122 @@ def load() -> list[dict]:
     return json.loads(MASTER.read_text())
 
 
+BACKUPS = DATA_DIR / "backups"
+KEEP_BACKUPS = 100
+
+
 def save(sections: list[dict]) -> None:
+    """Write the master file atomically, keeping a timestamped backup of the old one."""
     DATA_DIR.mkdir(exist_ok=True)
+    if MASTER.exists():
+        BACKUPS.mkdir(exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        shutil.copy2(MASTER, BACKUPS / f"sections-{stamp}.json")
+        for old in sorted(BACKUPS.glob("sections-*.json"))[:-KEEP_BACKUPS]:
+            old.unlink()
     sections.sort(key=lambda s: (effective(s).get("start_date") or "", s["id"]))
-    MASTER.write_text(json.dumps(sections, indent=2) + "\n")
+    tmp = MASTER.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(sections, indent=2) + "\n")
+    os.replace(tmp, MASTER)
+
+
+# ------------------------------------------------------------ field values
+
+NUMERIC = {"mm_south", "mm_north", "miles"}
+DATES = {"start_date", "end_date"}
+
+
+def coerce(field: str, raw):
+    """Validate and normalize a field value. None / "" means empty."""
+    if field not in FIELDS:
+        raise ValueError(f"unknown field {field!r}")
+    if raw is None or (isinstance(raw, str) and raw.strip() == ""):
+        return None
+    if field in NUMERIC:
+        try:
+            v = float(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f"{field} must be a number, got {raw!r}")
+        if not 0 <= v <= 2300:
+            raise ValueError(f"{field} {v} is outside 0–2300")
+        return round(v, 2)
+    if field in DATES:
+        try:
+            return date.fromisoformat(str(raw).strip()).isoformat()
+        except ValueError:
+            raise ValueError(f"{field} must be a date like 2025-10-25, got {raw!r}")
+    if field == "direction":
+        v = str(raw).strip().upper()
+        if v not in ("N", "S", "N/S"):
+            raise ValueError("direction must be N, S or N/S")
+        return v
+    return str(raw).strip()
+
+
+def set_field(section: dict, field: str, raw) -> None:
+    """Correct a field. Matching the source value (or empty on a source
+    section) removes the correction, so the source value shows through again."""
+    v = coerce(field, raw)
+    imported = section.get("imported", {}).get(field)
+    if section["source"] == "manual":
+        section["imported"][field] = v
+        return
+    if v == imported:
+        section["overrides"].pop(field, None)
+    else:
+        section["overrides"][field] = v
+
+
+def clear_override(section: dict, field: str) -> None:
+    section["overrides"].pop(field, None)
+
+
+def delete(sections: list[dict], section_id: str) -> None:
+    s = find(sections, section_id)
+    if s["source"] != "manual":
+        raise ValueError("only hand-entered sections can be deleted; exclude source rows instead")
+    sections.remove(s)
+
+
+# ---------------------------------------------------------------- warnings
+
+def warnings(sections: list[dict]) -> dict[str, list[str]]:
+    """Data problems worth a look, per section id."""
+    out: dict[str, list[str]] = {}
+    inc = [(s, effective(s)) for s in sections if is_included(s)]
+    for s in sections:
+        r = effective(s)
+        w = []
+        if s.get("missing_from_source"):
+            w.append("No longer in the source spreadsheet")
+        for f in ("start_date", "end_date", "mm_south", "mm_north", "miles"):
+            if r.get(f) is None:
+                w.append(f"Missing {f.replace('_', ' ')}")
+        if r.get("start_date") and r.get("end_date") and r["end_date"] < r["start_date"]:
+            w.append("End date is before start date")
+        if r.get("mm_south") is not None and r.get("mm_north") is not None:
+            span = r["mm_north"] - r["mm_south"]
+            if span <= 0:
+                w.append("Mile marker north should be larger than south")
+            elif r.get("miles") is not None and abs(span - r["miles"]) > 0.2:
+                w.append(f"Miles ({r['miles']}) differ from mile markers ({span:.1f})")
+        if is_included(s) and not r.get("direction"):
+            w.append("Direction not set")
+        if is_included(s) and r.get("mm_south") is not None and r.get("mm_north") is not None:
+            for o, ro in inc:
+                if o is s or ro.get("mm_south") is None or ro.get("mm_north") is None:
+                    continue
+                overlap = min(r["mm_north"], ro["mm_north"]) - max(r["mm_south"], ro["mm_south"])
+                if overlap > 0.1:
+                    w.append(f"Overlaps {o['id']} by {overlap:.1f} mi")
+        if w:
+            out[s["id"]] = w
+    return out
 
 
 def effective(section: dict) -> dict:
     rec = {f: section.get("imported", {}).get(f) for f in FIELDS}
-    rec.update({k: v for k, v in section.get("overrides", {}).items() if v is not None})
+    rec.update(section.get("overrides", {}))  # a None override deliberately blanks a field
     return rec
 
 
@@ -107,11 +216,16 @@ def merge_xlsx(sections: list[dict], rows: list[dict]) -> dict:
 
 
 def add_manual(sections: list[dict], fields: dict) -> dict:
-    sid = f"manual-{fields['start_date']}-{fields['mm_south']}"
+    clean = {f: coerce(f, fields.get(f)) for f in FIELDS}
+    for f in ("start_date", "mm_south", "mm_north", "miles"):
+        if clean[f] is None:
+            raise ValueError(f"{f.replace('_', ' ').capitalize()} is required")
+    clean["end_date"] = clean["end_date"] or clean["start_date"]
+    sid = f"manual-{clean['start_date']}-{clean['mm_south']}"
     if any(s["id"] == sid for s in sections):
         raise ValueError(f"section {sid} already exists")
     s = {"id": sid, "source": "manual",
-         "imported": {f: fields.get(f) for f in FIELDS},
+         "imported": clean,
          "overrides": {}, "include": None, "missing_from_source": False}
     sections.append(s)
     return s

@@ -1,5 +1,7 @@
 """Command line: python3 -m tracker <command>
 
+  admin                       local admin tool at http://127.0.0.1:8766
+
   import-xlsx [path]          merge the spreadsheet into data/sections.json
   list [--all]                show sections (Tim's only, unless --all)
   include <id> | exclude <id> | reset-include <id>
@@ -19,13 +21,6 @@ from . import build, model
 from .importers import xlsx
 
 DEFAULT_XLSX = model.ROOT / "data sources" / "Cam's AT Data.xlsx"
-NUMERIC = {"mm_south", "mm_north", "miles"}
-
-
-def _value(field: str, raw: str):
-    if raw == "":
-        return None
-    return float(raw) if field in NUMERIC else raw
 
 
 def cmd_list(show_all: bool) -> None:
@@ -62,26 +57,26 @@ def main(argv: list[str]) -> int:
         print(f"{s['id']}: include = {s['include']}")
     elif cmd == "set":
         sid, field, raw = args
-        if field not in model.FIELDS:
-            raise SystemExit(f"unknown field {field}; choose from {model.FIELDS}")
         s = model.find(sections, sid)
-        val = _value(field, raw)
-        if val is None:
-            s["overrides"].pop(field, None)
+        if raw == "":
+            model.clear_override(s, field)
         else:
-            s["overrides"][field] = val
+            model.set_field(s, field, raw)
         model.save(sections)
         print(f"{sid}: {field} = {model.effective(s)[field]!r}")
     elif cmd == "add":
         fields = {}
         for a in args:
             k, _, v = a.partition("=")
-            fields[k] = _value(k, v)
+            fields[k] = v
         s = model.add_manual(sections, fields)
         model.save(sections)
         print(f"added {s['id']}")
     elif cmd == "build":
         print(json.dumps(build.build(), indent=2))
+    elif cmd == "admin":
+        from . import admin
+        admin.serve()
     elif cmd == "prepare-trail":
         from . import geo
         print(json.dumps(geo.prepare(), indent=2))
