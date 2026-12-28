@@ -112,7 +112,7 @@ function render() {
       : el("span", { class: "pill no", text: s.include === false ? "No (set by me)" : "No" });
     const source = s.source === "xlsx"
       ? `Spreadsheet row ${s.source_row ?? "?"}`
-      : s.source === "manual" ? "Entered by me" : s.source;
+      : s.source === "manual" ? "Entered by me" : s.source === "tracks" ? "From my tracks" : s.source;
     const tr = el("tr", {
       class: s.included ? null : "excluded", tabindex: "0",
       "aria-label": `Edit section ${fmtRange(e.start_date, e.end_date)}, ${e.states || ""}`,
@@ -212,7 +212,9 @@ function openEditor(s, prefill = null) {
       : "For a hike that isn't in the spreadsheet."
     : s.source === "xlsx"
       ? `From the spreadsheet (row ${s.source_row ?? "?"}). Your corrections are kept when the spreadsheet is re-imported.`
-      : "Entered by hand.";
+      : s.source === "tracks"
+        ? "Found in your FarOut / Apple Watch tracks (not in the spreadsheet). Your corrections are kept when tracks are re-scanned."
+        : "Entered by hand.";
   $("ed-error").hidden = true;
 
   // include radios

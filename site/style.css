@@ -9,6 +9,7 @@
   --axis:           #c2c2c2;
   --border:         rgba(11, 11, 11, 0.10);
   --done:           #257de0;   /* series 1, blue 450 */
+  --done-alt:       #1a4f8f;   /* every other section on the zoomed map: same hue, darker */
   --todo:           #9a9a9a;   /* recessive gray for trail not yet hiked (map line) */
   --todo-track:     #e3e3e3;   /* same meaning as a bar track */
   --complete-text:  #006c10;
@@ -24,6 +25,7 @@
     --axis:           #474747;
     --border:         rgba(255, 255, 255, 0.10);
     --done:           #338ced;
+    --done-alt:       #9cc9f8;   /* same hue, lighter */
     --todo:           #6b6b6b;
     --todo-track:     #383838;
     --complete-text:  #53c556;

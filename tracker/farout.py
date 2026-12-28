@@ -253,6 +253,56 @@ def suggest(unmatched: list[dict]) -> list[dict]:
     return out
 
 
+def sync_sections(sections: list[dict]) -> dict:
+    """Add trips found only in FarOut / Apple Watch tracks as sections.
+
+    Each suggested trip becomes (or updates) a section with source "tracks",
+    so it counts, plots and shows in the table like any other. Tim can correct
+    or exclude it in the admin tool; re-syncing only rewrites "imported".
+    A tracks section keeps its id when its trip grows (matched by overlapping
+    miles and nearby dates). One whose trip has disappeared (say, a spreadsheet
+    row now covers those days) is removed, or flagged if Tim had edited it.
+    """
+    others = [s for s in sections if s["source"] != "tracks"]
+    mine = [s for s in sections if s["source"] == "tracks"]
+    sugg = match(others, all_days())["suggestions"]
+    report = {"added": [], "updated": [], "removed": [], "flagged": []}
+    used = set()
+    for g in sugg:
+        imported = {f: None for f in model.FIELDS}
+        imported.update({k: g[k] for k in ("start_date", "end_date", "states", "mm_south", "mm_north",
+                                           "direction", "miles")})
+        hit = None
+        for s in mine:
+            r = s["imported"]
+            if s["id"] in used:
+                continue
+            overlap = min(r["mm_north"], g["mm_north"]) - max(r["mm_south"], g["mm_south"])
+            if overlap > 0 and _date_gap(r["start_date"], g["start_date"], g["end_date"]) <= MATCH_MAX_DAYS:
+                hit = s
+                break
+        if hit is None:
+            sid = f"tracks-{g['start_date']}"
+            hit = {"id": sid, "source": "tracks", "imported": imported,
+                   "overrides": {}, "include": None, "missing_from_source": False}
+            sections.append(hit)
+            report["added"].append(sid)
+        elif hit["imported"] != imported or hit.get("missing_from_source"):
+            hit["imported"], hit["missing_from_source"] = imported, False
+            report["updated"].append(hit["id"])
+        used.add(hit["id"])
+    for s in mine:
+        if s["id"] in used:
+            continue
+        if not s["overrides"] and s.get("include") is None:
+            sections.remove(s)
+            report["removed"].append(s["id"])
+        elif not s.get("missing_from_source"):
+            s["missing_from_source"] = True
+            report["flagged"].append(s["id"])
+    return report
+
+
 def _fmt_range(a: str, b: str) -> str:
     fa = date.fromisoformat(a).strftime("%-m/%-d/%y")
     return fa if a == b else f"{fa}–{date.fromisoformat(b).strftime('%-m/%-d/%y')}"

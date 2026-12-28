@@ -4,7 +4,8 @@ data/sections.json holds a list of section records:
 
     {
       "id":         "xlsx-2025-11-14"  |  "manual-2025-10-25-1006.2",
-      "source":     "xlsx" | "manual" | "farout" | "health",
+      "source":     "xlsx" | "manual" | "tracks",   (tracks: FarOut / Apple Watch
+                    trips not in the spreadsheet, see farout.sync_sections)
       "imported":   {...fields as read from the source...},
       "overrides":  {...fields Tim corrected by hand...},
       "include":    null | true | false,
@@ -144,7 +145,8 @@ def warnings(sections: list[dict]) -> dict[str, list[str]]:
         r = effective(s)
         w = []
         if s.get("missing_from_source"):
-            w.append("No longer in the source spreadsheet")
+            w.append("No longer found in the tracks" if s["source"] == "tracks"
+                     else "No longer in the source spreadsheet")
         for f in ("start_date", "end_date", "mm_south", "mm_north", "miles"):
             if r.get(f) is None:
                 w.append(f"Missing {f.replace('_', ' ')}")

@@ -156,7 +156,8 @@
   map.addControl(new Reset());
 
   $("stretch-note").textContent =
-    `${doneLayers.length} continuous stretches hiked. Hover over or tap a blue stretch for details; click it to zoom in.`;
+    `${doneLayers.length} continuous stretches hiked. Hover over or tap a blue stretch for details; click it to zoom in. ` +
+    `Zoomed in, each section shows in alternating shades, and dots mark shelters where a hiking day started or ended.`;
   map.on("movestart", hideTip);
   window.addEventListener("scroll", hideTip, { passive: true });
 
@@ -233,33 +234,6 @@
   const [sections, profile, shelters] = await Promise.all([
     optional("data/sections.json"), optional("data/profile.json"), optional("data/shelters.json"),
   ]);
-  // Shelters on the map: small dots from zoom 9, with names always shown from
-  // zoom 12 (hover or tap for the name before that).
-  if (shelters && shelters.length) {
-    const SHOW_ZOOM = 9, LABEL_ZOOM = 12;
-    const style = () => ({ radius: 3.5, weight: 1.5, color: css("--surface-1"), fillColor: css("--text-secondary"), fillOpacity: 1 });
-    const group = L.layerGroup();
-    const dots = shelters.map(([mi, name]) =>
-      L.circleMarker(atMile(mi), style()).bindTooltip(`${name.replace(/&/g, "&amp;").replace(/</g, "&lt;")} · mile ${fmt(mi)}`, {
-        direction: "right", offset: [6, 0], className: "map-label shelter-label",
-      }).addTo(group));
-    let labelled = null;
-    const sync = () => {
-      const z = map.getZoom();
-      if (z >= SHOW_ZOOM) group.addTo(map); else group.remove();
-      const want = z >= LABEL_ZOOM;
-      if (want === labelled) return;
-      labelled = want;
-      dots.forEach((d) => {
-        const t = d.getTooltip();
-        d.unbindTooltip().bindTooltip(t.getContent(), { ...t.options, permanent: want });
-      });
-    };
-    map.on("zoomend", sync);
-    sync();
-    dark.addEventListener("change", () => dots.forEach((d) => d.setStyle(style())));
-  }
-
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtDate = (d) => new Date(d + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   function fmtRange(a, b) {
@@ -271,6 +245,74 @@
     return `${left}–${right}, ${db.getFullYear()}`;
   }
   const hm = (s) => (s ? `${Math.floor(s / 3600)}:${String(Math.round((s % 3600) / 60)).padStart(2, "0")}` : "–");
+
+  let zoomProfile = null;   // set by the elevation profile below
+
+  // Zoomed in, the hiked line splits into its sections in alternating shades
+  // of blue, each with its own hover readout. Zoomed out, the merged
+  // stretches stay (sections are too short to tell apart there).
+  const DETAIL_ZOOM = 9;
+  const detail = L.layerGroup();
+  if (sections && sections.length) {
+    [...sections].sort((p, q) => Math.min(p.start_mile, p.end_mile) - Math.min(q.start_mile, q.end_mile)).forEach((s, i) => {
+      const a = Math.min(s.start_mile, s.end_mile), b = Math.max(s.start_mile, s.end_mile);
+      const latlngs = slice(a, b);
+      const shade = i % 2 ? "--done-alt" : "--done";
+      const hit = L.polyline(latlngs, { color: "#000", opacity: 0, weight: 18 }).addTo(detail);
+      const line = L.polyline(latlngs, { color: css(shade), weight: 5, opacity: 1, lineCap: "butt", interactive: false }).addTo(detail);
+      line.shade = shade;
+      const html = `<strong>${esc(fmtRange(s.start_date, s.end_date))}</strong><br>` +
+        `${esc(s.start_trailhead || `Mile ${fmt(s.start_mile)}`)} → ${esc(s.end_trailhead || `Mile ${fmt(s.end_mile)}`)}<br>` +
+        `<span class="muted">${fmt(s.miles)} miles · mile ${fmt(a)} to ${fmt(b)}</span>`;
+      hit.on("mousemove", (e) => { line.setStyle({ weight: 7 }); showTip(html, e.originalEvent.clientX, e.originalEvent.clientY); });
+      hit.on("mouseout", () => { line.setStyle({ weight: 5 }); hideTip(); });
+      hit.on("click", (e) => {
+        map.fitBounds(line.getBounds(), { padding: [30, 30] });
+        if (zoomProfile) zoomProfile(a, b);
+        showTip(html, e.originalEvent.clientX, e.originalEvent.clientY);
+      });
+    });
+    dark.addEventListener("change", () => detail.eachLayer((l) => l.shade && l.setStyle({ color: css(l.shade) })));
+  }
+
+  // Shelters, only where a hiking day or section starts or ends: dots from
+  // zoom 7 (hover or tap for the name), names always shown from zoom 9.
+  const SHELTER_ZOOM = 7;
+  const shelterGroup = L.layerGroup();
+  const shelterDots = [];
+  if (shelters && sections) {
+    const ends = [];   // [mile, name] of every named start and end
+    for (const s of sections) {
+      ends.push([s.start_mile, s.start_trailhead], [s.end_mile, s.end_trailhead]);
+      for (const d of s.days) if (!d.zero_day) ends.push([d.start_mile, d.start_trailhead], [d.end_mile, d.end_trailhead]);
+    }
+    const style = () => ({ radius: 4, weight: 1.5, color: css("--surface-1"), fillColor: css("--text-primary"), fillOpacity: 1 });
+    for (const [mi, name] of shelters) {
+      if (!ends.some(([m, n]) => n === name && m !== null && Math.abs(m - mi) <= 1.5)) continue;
+      shelterDots.push(L.circleMarker(atMile(mi), style())
+        .bindTooltip(esc(name), { direction: "right", offset: [6, 0], className: "map-label shelter-label" })
+        .addTo(shelterGroup));
+    }
+    dark.addEventListener("change", () => shelterDots.forEach((d) => d.setStyle(style())));
+  }
+
+  let labelled = null;
+  function syncZoom() {
+    const z = map.getZoom();
+    const near = z >= DETAIL_ZOOM;
+    if (near) detail.addTo(map); else detail.remove();
+    doneLayers.forEach((d) => d.line.setStyle({ opacity: near && sections ? 0 : 1 }));
+    if (z >= SHELTER_ZOOM) shelterGroup.addTo(map); else shelterGroup.remove();
+    if (near === labelled) return;
+    labelled = near;
+    shelterDots.forEach((d) => {
+      const tt = d.getTooltip();
+      d.unbindTooltip().bindTooltip(tt.getContent(), { ...tt.options, permanent: near });
+    });
+  }
+  map.on("zoomend", syncZoom);
+  syncZoom();
+
 
   // Coordinates of a mile marker on the web line (coords are sorted by mile).
   function atMile(m) {
@@ -527,7 +569,8 @@
     $("pf-reset").addEventListener("click", () => setView(0, L_MI));
 
     // Zoom the profile to a hiked stretch when one is clicked on the map.
-    doneLayers.forEach((d) => d.hit.on("click", () => setView(d.a - 2, d.b + 2, { fitMap: false })));
+    zoomProfile = (a, b) => setView(a - 2, b + 2, { fitMap: false });
+    doneLayers.forEach((d) => d.hit.on("click", () => zoomProfile(d.a, d.b)));
 
     drawProfile();
     let rt;

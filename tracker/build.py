@@ -232,6 +232,9 @@ def build() -> dict:
     from . import farout, reference
     reference.ensure()
     sections = model.load()
+    # Trips recorded only in FarOut / Apple Watch count as sections too.
+    if any(farout.sync_sections(sections).values()):
+        model.save(sections)
     stats = compute_stats(included_sections())
     stats["tracked"] = farout.public_stats(sections)  # GPS-track aggregates
     PUBLIC_STATS.parent.mkdir(parents=True, exist_ok=True)

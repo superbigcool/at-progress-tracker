@@ -199,11 +199,17 @@ class Handler(BaseHTTPRequestHandler):
                 reports = [import_xlsx(SOURCES / f["name"]) for f in files if f["kind"] == "xlsx"]
                 fo = farout.scan() if farout.FAROUT_DIR.exists() else None
                 hl = health.scan() if health.WORKOUTS.exists() else None
+                tr = None
+                if fo or hl:   # trips found only in the tracks become sections
+                    sections = model.load()
+                    tr = farout.sync_sections(sections)
+                    if any(tr.values()):
+                        model.save(sections)
             if not reports and not fo and not hl:
                 raise ValueError('nothing to import in "data sources/"')
             if hl:  # counts only: the workout list is long
                 hl = {**hl, "added": len(hl["added"]), "removed": len(hl["removed"])}
-            return self._json(200, {"reports": reports, "farout": fo, "health": hl})
+            return self._json(200, {"reports": reports, "farout": fo, "health": hl, "tracks": tr})
         if url.path == "/api/build":
             with _lock:
                 stats = build.build()

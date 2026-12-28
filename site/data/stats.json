@@ -1,13 +1,13 @@
 {
   "trail_length": 2197.4,
-  "miles_hiked": 785.0,
-  "trail_miles_covered": 786.5,
-  "miles_remaining": 1410.9,
-  "percent_complete": 35.8,
-  "sections": 16,
-  "trail_days": 57,
-  "avg_miles_per_day": 13.8,
-  "avg_section_miles": 49.1,
+  "miles_hiked": 848.4,
+  "trail_miles_covered": 849.9,
+  "miles_remaining": 1347.5,
+  "percent_complete": 38.7,
+  "sections": 18,
+  "trail_days": 62,
+  "avg_miles_per_day": 13.7,
+  "avg_section_miles": 47.1,
   "longest_section_miles": 104.9,
   "states": [
     {
@@ -68,9 +68,9 @@
       "state": "PA",
       "name": "Pennsylvania",
       "miles": 230.4,
-      "done": 114.3,
-      "left": 116.1,
-      "percent": 49.6,
+      "done": 177.7,
+      "left": 52.7,
+      "percent": 77.1,
       "shared_border_miles": 0
     },
     {
@@ -139,7 +139,7 @@
   ],
   "miles_by_direction": {
     "N": 185.6,
-    "S": 579.5,
+    "S": 642.9,
     "other": 19.9
   },
   "completed_ranges": [
@@ -152,18 +152,26 @@
       1067.7
     ],
     [
+      1067.9,
+      1080.3
+    ],
+    [
+      1132.5,
+      1183.5
+    ],
+    [
       1183.8,
       1298.1
     ]
   ],
   "tracked": {
-    "tracked_days": 51,
-    "tracked_miles": 721.1,
-    "moving_hours": 306.5,
-    "avg_moving_mph": 2.35,
-    "avg_miles_per_tracked_day": 14.1,
-    "total_climb_ft": 116241,
-    "avg_climb_per_day_ft": 2279,
+    "tracked_days": 56,
+    "tracked_miles": 786.3,
+    "moving_hours": 332.9,
+    "avg_moving_mph": 2.36,
+    "avg_miles_per_tracked_day": 14.0,
+    "total_climb_ft": 123310,
+    "avg_climb_per_day_ft": 2202,
     "biggest_climb_day_ft": 7096,
     "longest_day_mi": 23.8
   }
