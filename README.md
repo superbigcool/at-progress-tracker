@@ -44,6 +44,25 @@ The server listens on 127.0.0.1 only and refuses requests from other sites.
 Every change keeps a backup of the data file in `data/backups/` (last 100).
 `python3 scripts/test_admin.py` smoke-tests a running server.
 
+## FarOut tracks
+
+Put FarOut GPX exports in `data sources/farout data/` (or use **Upload FarOut
+tracks** in the admin tool), then **Scan data sources** or:
+
+```bash
+python3 -m tracker scan-farout          # measure new GPX files (cached in data/farout.json)
+python3 -m tracker farout               # day-by-day matching report + suggestions
+```
+
+Each file is measured once: walked distance, moving time, climb, and the trail
+mile markers it covered (by snapping to the calibrated trail line). Driving
+(recorder left on), GPS jumps, walking more than a mile from the A.T., and
+elevation spikes are filtered out. Days are matched to sections by trail-mile
+overlap; unmatched days become **suggested sections** in the admin tool, and
+date or mileage disagreements show up as warnings. The public site gets
+aggregates only (moving pace, hours, climb). Climb comes from phone GPS
+altitude, so treat it as approximate.
+
 ## Commands
 
 ```bash
@@ -83,3 +102,48 @@ end looks misplaced on the map.
 
 Stretches where the trail runs along a state line (NC/TN, VA/WV, NJ/NY, NY/CT)
 count toward both states, so per-state totals add up to more than the trail length.
+
+## Trailheads and elevation profile
+
+```bash
+sh scripts/download_facilities.sh       # NPS parking, shelters, campsites (also run by download_reference.sh)
+python3 scripts/fetch_elevation.py      # ~2 min: SRTM elevation every 0.25 mi via Open Topo Data (resumable)
+python3 -m tracker build                # snaps trailheads, writes site/data/profile.json
+```
+
+`build` names each day's start and end with the nearest NPS shelter, trailhead
+parking area or campsite: within 1 mile for GPS-tracked ends, 1.5 miles for
+spreadsheet markers. A section's ends use its first and last tracked days when
+those reach them. Unnamed campsites stay blank. The elevation profile card and
+the place names stay hidden or blank until these files exist.
+
+The **Sections hiked** table groups hikes on the same or back-to-back days
+(zero days inside a section are kept as their own rows). Select a section to see
+its daily hikes; pace, moving time and climb come from FarOut tracks.
+
+## Apple Watch workouts (Apple Health)
+
+```bash
+python3 scripts/extract_health.py "path/to/apple_health_export"   # keep only hiking data -> data sources/apple_health/
+python3 -m tracker scan-health                                   # summarize workouts, measure GPS routes
+python3 -m tracker tracks                                        # every tracked day, FarOut + watch
+```
+
+FarOut stays the main source. A date with no FarOut track uses the watch
+instead: workouts with a GPS route are measured just like FarOut tracks, and
+2021–22 workouts (no route) give distance, duration and elevation gain, matched
+to a section by date. Heart rate and energy never leave the private cache.
+Watch days appear on the public site only when `PUBLISH_WATCH_DAYS = True` in
+[tracker/config.py](tracker/config.py).
+
+## Instagram albums
+
+Each section can have an **Instagram album link** (admin tool → edit section).
+The album's first photo becomes a thumbnail in `site/media/ig/` and shows in
+the Sections hiked table, linking to the album. Saving a new link tries to
+fetch that photo automatically; if Instagram won't share it, use **Upload
+photo** in the same dialog.
+
+```bash
+python3 -m tracker instagram   # fill links from data/instagram.json, make missing thumbnails
+```

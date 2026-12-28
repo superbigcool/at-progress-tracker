@@ -12,7 +12,7 @@
 <body>
   <main class="viz-root">
     <header class="hero">
-      <p class="eyebrow">Appalachian Trail · section hiking</p>
+      <p class="eyebrow">Appalachian Trail · Tim's section hiking adventure</p>
       <h1><span id="hero-miles">–</span> <span class="hero-unit">miles hiked</span></h1>
       <p class="hero-sub"><span id="hero-pct">–</span> of the <span id="hero-length">–</span>-mile trail, Georgia to Maine</p>
       <div class="meter" role="img" id="overall-meter" aria-label="">
@@ -29,6 +29,18 @@
       <div class="tile"><p class="tile-label">Longest section</p><p class="tile-value"><span id="t-longest">–</span> <span class="tile-unit">mi</span></p></div>
     </section>
 
+    <section class="tracked" id="tracked" aria-labelledby="tracked-title" hidden>
+      <h2 id="tracked-title" class="section-label">On the trail <span class="section-note">from GPS tracks (FarOut and Apple Watch), <span id="tr-days"></span> hiking days</span></h2>
+      <div class="tiles">
+        <div class="tile"><p class="tile-label">Moving pace</p><p class="tile-value"><span id="tr-mph">–</span> <span class="tile-unit">min/mi</span></p></div>
+        <div class="tile"><p class="tile-label">Hours moving</p><p class="tile-value" id="tr-hours">–</p></div>
+        <div class="tile"><p class="tile-label">Miles per day</p><p class="tile-value" id="tr-mpd">–</p></div>
+        <div class="tile"><p class="tile-label">Longest day</p><p class="tile-value"><span id="tr-longest">–</span> <span class="tile-unit">mi</span></p></div>
+        <div class="tile"><p class="tile-label">Total climb</p><p class="tile-value"><span id="tr-climb">–</span> <span class="tile-unit">ft</span></p></div>
+        <div class="tile"><p class="tile-label">Climb per day</p><p class="tile-value"><span id="tr-cpd">–</span> <span class="tile-unit">ft</span></p></div>
+      </div>
+    </section>
+
     <section class="card map-card" aria-labelledby="map-title">
       <div class="card-head">
         <h2 id="map-title">Where I've hiked</h2>
@@ -39,6 +51,18 @@
       </div>
       <div id="map" role="region" aria-label="Map of the Appalachian Trail with hiked stretches highlighted"></div>
       <p class="note" id="stretch-note"></p>
+    </section>
+
+    <section class="card" id="profile-card" aria-labelledby="profile-title" hidden>
+      <div class="card-head">
+        <h2 id="profile-title">Elevation, Georgia to Maine</h2>
+        <ul class="legend" aria-label="Legend">
+          <li><span class="key key-done"></span>Hiked</li>
+          <li><span class="key key-todo"></span>Still to hike</li>
+        </ul>
+      </div>
+      <div id="profile" class="profile" role="img" aria-label="Elevation profile of the whole Appalachian Trail with hiked stretches highlighted"></div>
+      <p class="note">Hover over or tap the profile to see elevation, mile marker and pace; the spot is marked on the map above. Elevation: NASA/USGS SRTM via Open Topo Data, every quarter mile.</p>
     </section>
 
     <section class="card" aria-labelledby="states-title">
@@ -56,8 +80,36 @@
       </div>
     </section>
 
+    <section class="card" id="sections-card" aria-labelledby="sections-title" hidden>
+      <div class="card-head">
+        <h2 id="sections-title">Sections hiked</h2>
+      </div>
+      <p class="note">Newest first. Select a column heading to sort, and a section to see each day's hike. Min/mi is moving pace (minutes per mile); it, moving time and climb come from FarOut or Apple Watch GPS tracks. Days marked “watch” come from Apple Watch; 2021–22 watch workouts have no GPS, so they show distance and climb only. A dash means nothing was recorded.</p>
+      <div class="table-scroll">
+        <table class="sec-table" id="sec-table">
+          <thead>
+            <tr>
+              <th scope="col" class="photo-col"><span class="visually-hidden">Photos</span></th>
+              <th scope="col" data-key="start_date" aria-sort="descending"><button type="button">Dates</button></th>
+              <th scope="col" data-key="start_trailhead"><button type="button">From → to</button></th>
+              <th scope="col" data-key="states"><button type="button">State</button></th>
+              <th scope="col" class="num" data-key="start_mile"><button type="button">Start mile</button></th>
+              <th scope="col" class="num" data-key="end_mile"><button type="button">End mile</button></th>
+              <th scope="col" class="num" data-key="miles"><button type="button">Miles</button></th>
+              <th scope="col" class="num" data-key="hiking_days"><button type="button">Days</button></th>
+              <th scope="col" class="num" data-key="miles_per_day"><button type="button">Mi/day</button></th>
+              <th scope="col" class="num" data-key="moving_s"><button type="button">Moving</button></th>
+              <th scope="col" class="num" data-key="pace_spm"><button type="button">Min/mi</button></th>
+              <th scope="col" class="num" data-key="climb_ft"><button type="button">Climb</button></th>
+            </tr>
+          </thead>
+          <tbody id="sec-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
     <footer class="foot">
-      <p>Trail line: National Park Service, Appalachian National Scenic Trail official centerline. State lines: U.S. Census Bureau TIGERweb. Mile markers follow the guidebook (2,197.4 miles total), so positions on the map are approximate.</p>
+      <p>Trail line: National Park Service, Appalachian National Scenic Trail official centerline. State lines: U.S. Census Bureau TIGERweb. Mile markers follow the guidebook (2,197.4 miles total), so positions on the map are approximate. Pace, time and climb come from FarOut and Apple Watch GPS tracks; climb is approximate.</p>
     </footer>
   </main>
 

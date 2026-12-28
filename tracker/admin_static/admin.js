@@ -5,6 +5,7 @@ const LABELS = {
   start_date: "Start date", end_date: "End date", states: "State(s)",
   mm_south: "Mile marker (south end)", mm_north: "Mile marker (north end)",
   miles: "Miles", direction: "Direction", notes: "Notes", video: "Video link",
+  instagram: "Instagram album link",
 };
 const INPUT = {
   start_date: { type: "date" }, end_date: { type: "date" },
@@ -13,8 +14,9 @@ const INPUT = {
   miles: { type: "number", step: "0.1", min: "0", max: "2300" },
   states: { type: "text", placeholder: "e.g. PA or NC/TN" },
   video: { type: "url", placeholder: "https://…" },
+  instagram: { type: "url", placeholder: "https://www.instagram.com/p/…" },
 };
-const WIDE = new Set(["notes", "video"]);
+const WIDE = new Set(["notes", "video", "instagram"]);
 
 let state = { fields: [], sections: [], source_files: [] };
 let filter = "mine";
@@ -131,19 +133,83 @@ function render() {
     rows.append(tr);
   }
 
+  renderFarout();
+
   const files = $("source-files");
   files.replaceChildren(...(state.source_files.length
     ? state.source_files.map((f) => el("li", {}, `${f.name} — ${(f.size / 1024).toFixed(0)} KB, updated ${f.modified.replace("T", " ")}`))
     : [el("li", { text: "No spreadsheet yet." })]));
 }
 
+// ------------------------------------------------------------------- farout
+const hrs = (s) => (s ? `${Math.floor(s / 3600)}h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")}m` : "–");
+// Pace in minutes per mile, like the public site.
+const pace = (mi, s) => {
+  if (!s || !mi) return "–";
+  const spm = Math.round(s / mi);
+  return `${Math.floor(spm / 60)}:${String(spm % 60).padStart(2, "0")}`;
+};
+const num = (v) => (v === null || v === undefined ? "–" : v.toLocaleString());
+
+function faroutLine(f) {
+  return `Tracks: ${f.days} day${f.days === 1 ? "" : "s"}` + (f.watch_days ? ` (${f.watch_days} from Apple Watch)` : "") +
+    ` · ${f.distance_mi.toFixed(1)} mi · ${hrs(f.moving_s)} moving · ${pace(f.distance_mi, f.moving_s)} min/mi · ` +
+    `${num(f.climb_ft)} ft climb` + (f.mm_min !== null ? ` · trail miles ${f.mm_min}–${f.mm_max}` : "");
+}
+
+function renderFarout() {
+  const fo = state.farout || { days: [], suggestions: [], files: 0 };
+  const matched = fo.days.filter((d) => d.section_id).length;
+  const unmatched = fo.days.filter((d) => d.on_trail && !d.section_id).length;
+  const watch = fo.days.filter((d) => d.source === "watch").length;
+  $("fo-summary").textContent = fo.days.length
+    ? `${fo.files} FarOut GPX files · ${watch} Apple Watch days · ${fo.days.length} days · ${matched} matched to a section · ` +
+      `${unmatched} on the A.T. but not in any section`
+    : "No FarOut tracks yet. Export tracks from FarOut as GPX and upload them here.";
+
+  const sug = $("fo-suggestions");
+  sug.replaceChildren();
+  if (fo.suggestions.length) {
+    sug.append(el("p", { class: "hint", text: "Hikes found in your FarOut tracks that aren't sections yet:" }));
+    const list = el("div", { class: "suggestions" });
+    for (const s of fo.suggestions) {
+      list.append(el("div", { class: "suggestion" },
+        el("div", {},
+          el("strong", { text: `${fmtRange(s.start_date, s.end_date)} · ${s.states || "?"}` }),
+          el("div", { class: "hint", text:
+            `Miles ${s.mm_south}–${s.mm_north} (${s.miles} mi) · ${s.days} day${s.days === 1 ? "" : "s"} · ` +
+            `${s.direction === "N" ? "northbound" : s.direction === "S" ? "southbound" : "direction unclear"} · ` +
+            `${s.tracked_mi} mi tracked` })),
+        el("button", { type: "button", class: "primary", text: "Add as section", onclick: () => openEditor(null, s) })));
+    }
+    sug.append(list);
+  }
+
+  const byId = Object.fromEntries(state.sections.map((s) => [s.id, s]));
+  $("fo-days").replaceChildren(...fo.days.slice().reverse().map((d) => {
+    const sec = d.section_id && byId[d.section_id];
+    return el("tr", {},
+      el("td", { class: "dates" }, fmtDate(d.date)),
+      el("td", {}, d.source === "watch" ? "Watch" : "FarOut"),
+      el("td", { class: "num" }, d.distance_mi.toFixed(1)),
+      el("td", { class: "num" }, hrs(d.moving_s)),
+      el("td", { class: "num" }, pace(d.distance_mi, d.moving_s)),
+      el("td", { class: "num" }, num(d.climb_ft)),
+      el("td", {}, d.on_trail ? `${d.mm_min}–${d.mm_max}` : d.date_only ? "no GPS (watch summary)" : "not on the A.T."),
+      el("td", {}, d.direction || ""),
+      el("td", {}, sec ? fmtRange(sec.effective.start_date, sec.effective.end_date) + (d.date_gap ? ` (${d.date_gap} days off)` : "")
+        : d.on_trail ? el("span", { class: "warn", text: "No section" }) : ""));
+  }));
+}
+
 // ------------------------------------------------------------------- editor
-function openEditor(s) {
+function openEditor(s, prefill = null) {
   editing = s || "new";
   const isNew = editing === "new";
   $("ed-title").textContent = isNew ? "Add a section" : "Edit section";
   $("ed-sub").textContent = isNew
-    ? "For a hike that isn't in the spreadsheet."
+    ? prefill ? "Filled in from your FarOut tracks. Check the mile markers against your guidebook, then save."
+      : "For a hike that isn't in the spreadsheet."
     : s.source === "xlsx"
       ? `From the spreadsheet (row ${s.source_row ?? "?"}). Your corrections are kept when the spreadsheet is re-imported.`
       : "Entered by hand.";
@@ -162,7 +228,8 @@ function openEditor(s) {
   grid.replaceChildren();
   for (const f of state.fields) {
     const id = `f-${f}`;
-    const value = isNew ? "" : s.effective[f] ?? "";
+    const fromTracks = prefill && { ...prefill, notes: "From FarOut tracks" };
+    const value = isNew ? (fromTracks?.[f] ?? "") : s.effective[f] ?? "";
     let input;
     if (f === "direction") {
       input = el("select", { id, name: f },
@@ -188,8 +255,13 @@ function openEditor(s) {
         `Spreadsheet: ${orig === null || orig === undefined || orig === "" ? "(blank)" : orig}`,
         el("button", { type: "button", text: "Revert", onclick: () => revert(f) })));
     }
+    if (f === "instagram" && !isNew) wrap.append(photoPicker(s));
     grid.append(wrap);
   }
+
+  const foLine = $("ed-farout");
+  foLine.hidden = isNew || !s.farout;
+  if (!foLine.hidden) foLine.textContent = faroutLine(s.farout);
 
   const warns = $("ed-warnings");
   warns.replaceChildren(...(isNew ? [] : s.warnings.map((w) => el("li", { text: w }))));
@@ -198,6 +270,31 @@ function openEditor(s) {
   $("ed-delete").textContent = "Delete section";
   $("editor").showModal();
   grid.querySelector("input,select,textarea")?.focus();
+}
+
+// Album thumbnail preview plus a photo upload (for when Instagram won't share it).
+function photoPicker(s) {
+  const file = el("input", { type: "file", accept: "image/jpeg,image/png,image/heic", id: "ed-photo-file", class: "visually-hidden" });
+  const status = el("span", { class: "hint", id: "ed-photo-status",
+    text: s.photo ? "First photo of the album, shown on the site." : s.effective.instagram ? "No photo yet: upload the album's first photo." : "Save an album link, then add its first photo." });
+  file.addEventListener("change", async () => {
+    const f = file.files[0];
+    file.value = "";
+    if (!f) return;
+    try {
+      status.textContent = "Uploading…";
+      const updated = await api("POST", `/api/sections/${encodeURIComponent(s.id)}/photo`, f);
+      await load();
+      openEditor(state.sections.find((x) => x.id === updated.id));
+      notice("Photo saved. Rebuild the site to publish it.");
+    } catch (e) {
+      status.textContent = e.message;
+    }
+  });
+  return el("div", { class: "photo-pick" },
+    s.photo ? el("img", { src: `/${s.photo}?t=${Date.now()}`, alt: "", width: "64", height: "64" }) : el("span", { class: "photo-empty" }),
+    el("label", { for: "ed-photo-file", class: "btn", text: s.photo ? "Replace photo" : "Upload photo" }),
+    file, status);
 }
 
 function formValues() {
@@ -225,8 +322,9 @@ async function save(ev) {
       const body = { fields: changed };
       if (include !== s.include) body.include = include;
       if (!Object.keys(changed).length && !("include" in body)) { $("editor").close(); return; }
-      await api("PATCH", `/api/sections/${encodeURIComponent(s.id)}`, body);
-      notice("Saved. Rebuild the site to publish the change.");
+      const updated = await api("PATCH", `/api/sections/${encodeURIComponent(s.id)}`, body);
+      notice("Saved. Rebuild the site to publish the change." +
+        (updated.photo_note ? ` Album photo: ${updated.photo_note}.` : updated.photo && "instagram" in changed ? " Album photo added." : ""));
     }
     $("editor").close();
     await load();
@@ -292,10 +390,29 @@ document.querySelectorAll(".tabs button").forEach((b) =>
     render();
   }));
 $("btn-add").addEventListener("click", () => openEditor(null));
+$("file-gpx").addEventListener("change", (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (!files.length) return;
+  busy(null, async () => {
+    let imported = 0, already = 0;
+    for (const f of files) {
+      const r = await api("POST", "/api/upload?kind=gpx", f, { "X-Filename": encodeURIComponent(f.name) });
+      r.status === "imported" ? imported++ : already++;
+    }
+    notice(`FarOut: ${imported} track${imported === 1 ? "" : "s"} imported` + (already ? `, ${already} already imported` : "") + ".");
+    await load();
+  });
+});
 $("file-xlsx").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) upload(f); });
 $("btn-scan").addEventListener("click", (e) => busy(e.currentTarget, async () => {
-  const { reports } = await api("POST", "/api/scan");
-  notice(reports.map(describeReport).join("\n\n"));
+  const { reports, farout, health } = await api("POST", "/api/scan");
+  const parts = reports.map(describeReport);
+  if (farout) parts.push(`FarOut: ${farout.files} GPX files, ${farout.added.length} new, ${farout.removed.length} removed` +
+    (farout.errors.length ? `\nProblems: ${farout.errors.join("; ")}` : "."));
+  if (health) parts.push(`Apple Watch: ${health.workouts} workouts, ${health.added} new, ${health.removed} removed` +
+    (health.errors.length ? `\nProblems: ${health.errors.join("; ")}` : "."));
+  notice(parts.join("\n\n"));
   await load();
 }));
 $("btn-build").addEventListener("click", (e) => busy(e.currentTarget, async () => {

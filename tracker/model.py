@@ -30,7 +30,10 @@ DATA_DIR = ROOT / "data"
 MASTER = DATA_DIR / "sections.json"
 
 FIELDS = ["start_date", "end_date", "states", "mm_south", "mm_north",
-          "direction", "miles", "notes", "video"]
+          "direction", "miles", "notes", "video", "instagram"]
+
+# Instagram post (album) links: https://www.instagram.com/[user/]p|reel/<code>/
+_IG = re.compile(r"^https?://(?:www\.)?instagram\.com/(?:[A-Za-z0-9_.]+/)?(p|reel)/([A-Za-z0-9_-]{5,40})/?(?:[?#].*)?$")
 
 _TIM = re.compile(r"\btim\b", re.IGNORECASE)
 
@@ -98,6 +101,11 @@ def coerce(field: str, raw):
         if v not in ("N", "S", "N/S"):
             raise ValueError("direction must be N, S or N/S")
         return v
+    if field == "instagram":
+        m = _IG.match(str(raw).strip())
+        if not m:
+            raise ValueError("instagram must be a post link like https://www.instagram.com/p/ABC123/")
+        return f"https://www.instagram.com/{m.group(1)}/{m.group(2)}/"
     return str(raw).strip()
 
 

@@ -155,5 +155,16 @@
       1183.8,
       1298.1
     ]
-  ]
+  ],
+  "tracked": {
+    "tracked_days": 51,
+    "tracked_miles": 721.1,
+    "moving_hours": 306.5,
+    "avg_moving_mph": 2.35,
+    "avg_miles_per_tracked_day": 14.1,
+    "total_climb_ft": 116241,
+    "avg_climb_per_day_ft": 2279,
+    "biggest_climb_day_ft": 7096,
+    "longest_day_mi": 23.8
+  }
 }

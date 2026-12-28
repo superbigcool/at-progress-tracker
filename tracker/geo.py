@@ -403,11 +403,62 @@ def prepare(ref_dir: Path = REF_DIR) -> dict:
     }
 
 
+class TrailIndex:
+    """Snap coordinates to the measured trail line -> (mile marker, miles off trail).
+
+    Uses the full-resolution line from prepare-trail (data/derived/at_line.json)
+    and the same calibration as the map, so snapped mile markers agree with
+    the spreadsheet's.
+    """
+    CELL = 0.01
+
+    def __init__(self):
+        line = json.loads((DERIVED / "at_line.json").read_text())
+        self.path, self.cum = line["coords"], line["line_miles"]
+        self.knots = mile_scale(self.path, self.cum)
+        self.grid = defaultdict(list)
+        for i, (x, y) in enumerate(self.path):
+            self.grid[(int(math.floor(x / self.CELL)), int(math.floor(y / self.CELL)))].append(i)
+
+    def snap(self, lon: float, lat: float, max_rings: int = 3):
+        """Nearest trail point within ~max_rings cells (≈0.7 mi each); None if farther."""
+        cx, cy = int(math.floor(lon / self.CELL)), int(math.floor(lat / self.CELL))
+        k = math.cos(math.radians(lat))
+        best = None  # (squared planar distance in degrees, index)
+        path = self.path
+        for r in range(max_rings + 1):
+            for dx in range(-r, r + 1):
+                for dy in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) != r:
+                        continue
+                    for i in self.grid.get((cx + dx, cy + dy), ()):
+                        px, py = path[i]
+                        d2 = ((px - lon) * k) ** 2 + (py - lat) ** 2
+                        if best is None or d2 < best[0]:
+                            best = (d2, i)
+            # anything in ring r+1 is at least r cells away
+            if best is not None and math.sqrt(best[0]) < r * self.CELL * k:
+                break
+        if best is None:
+            return None
+        i = best[1]
+        return to_mile(self.knots, self.cum[i]), hav((lon, lat), path[i])
+
+
 def locate(mile: float):
     """Coordinate of a mile marker on the full-resolution line (for checks)."""
+    return locate_many([mile])[0]
+
+
+def locate_many(miles: list[float]) -> list[tuple[float, float]]:
+    """(lon, lat) of each mile marker, loading the line once."""
     line = json.loads((DERIVED / "at_line.json").read_text())
     path, cum = line["coords"], line["line_miles"]
     knots = mile_scale(path, cum)
+    return [_locate(path, cum, knots, m) for m in miles]
+
+
+def _locate(path, cum, knots, mile: float):
     # invert the piecewise-linear scale
     for (d0, m0), (d1, m1) in zip(knots, knots[1:]):
         if mile <= m1:

@@ -8,6 +8,10 @@
   set <id> <field> <value>    correct a field (value "" clears the correction)
   add field=value ...         add a section by hand
   build                       write site/data/stats.json
+  scan-farout                 measure new FarOut GPX tracks
+  scan-health                 read Apple Watch workouts (data sources/apple_health)
+  tracks                      every tracked day (FarOut + watch) and its section
+  instagram                   fill album links from data/instagram.json, make thumbnails
   prepare-trail               chain the NPS centerline, label states, write map data
   locate <mile> ...           coordinate of a mile marker (for checking)
 """
@@ -74,6 +78,39 @@ def main(argv: list[str]) -> int:
         print(f"added {s['id']}")
     elif cmd == "build":
         print(json.dumps(build.build(), indent=2))
+    elif cmd == "scan-farout":
+        from . import farout
+        print(json.dumps(farout.scan(), indent=2))
+    elif cmd == "instagram":
+        from . import instagram
+        sections = model.load()
+        filled = instagram.apply_matches(sections)
+        if filled:
+            model.save(sections)
+        print(json.dumps({"links_filled": filled, **instagram.sync(sections)}, indent=2))
+    elif cmd == "scan-health":
+        from . import health
+        r = health.scan()
+        print(json.dumps({**r, "added": len(r["added"]), "removed": len(r["removed"])}, indent=2))
+    elif cmd in ("farout", "tracks"):
+        from . import farout
+        m = farout.match()
+        for d in m["days"]:
+            mm = f"{d['mm_min']:>7}-{d['mm_max']:<7}" if d["on_trail"] else "  (not on the A.T.)  "
+            gap = f" ({d['date_gap']}d off)" if d.get("date_gap") else ""
+            if d.get("date_only"):
+                mm = "  (watch, no GPS)    "
+            hrs = f"{d['moving_s'] / 3600:4.1f}" if d.get("moving_s") else "   -"
+            src = "watch " if d.get("source") == "watch" else "farout"
+            print(f"{d['date']}  {src}  {d['distance_mi']:5.1f} mi  {hrs} h moving  {d['climb_ft'] or 0:5} ft  "
+                  f"{mm} {d.get('direction') or '-'}  -> {d.get('section_id') or 'UNMATCHED'}{gap}")
+        print("\nSection notes:")
+        for sid, ns in m["notes"].items():
+            print(f"  {sid}: " + "; ".join(ns))
+        print("\nSuggested new sections:")
+        for s in m["suggestions"]:
+            print(f"  {s['start_date']}..{s['end_date']}  {s['states']:<6} {s['mm_south']}-{s['mm_north']} "
+                  f"({s['miles']} mi, {s['days']} days, dir {s['direction']})")
     elif cmd == "admin":
         from . import admin
         admin.serve()

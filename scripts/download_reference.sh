@@ -4,6 +4,7 @@
 #      service (public domain). About 3,000 segments, fetched in pages of 2,000.
 #   2. Boundaries of the 14 A.T. states, US Census TIGERweb, lightly
 #      simplified (~50 m).
+#   3. NPS trailhead parking, shelters and campsites (download_facilities.sh).
 # Re-run any time to refresh the data.
 set -eu
 cd "$(dirname "$0")/.."
@@ -27,4 +28,8 @@ curl -fsS -o "$OUT/states.geojson" -G \
   --data-urlencode "maxAllowableOffset=0.0005" \
   --data-urlencode "f=geojson"
 
+sh scripts/download_facilities.sh   # trailhead parking, shelters, campsites
+
 ls -lh "$OUT"
+echo
+echo "Next: python3 scripts/fetch_elevation.py   (whole-trail elevation, ~2 minutes)"

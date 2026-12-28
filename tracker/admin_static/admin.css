@@ -79,6 +79,19 @@ td.notes { max-width: 320px; }
 .pill.manual-flag { border-style: dashed; }
 .warn { display: inline-block; background: var(--warn-bg); color: var(--warn-ink); font-size: 12px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
 
+.farout { margin-top: 28px; }
+.farout h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.suggestions { display: grid; gap: 8px; margin: 12px 0; }
+.suggestion {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: 8px; padding: 10px 14px;
+}
+.suggestion strong { font-weight: 600; }
+.farout details { margin-top: 10px; }
+.farout summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
+table.days tbody tr { cursor: default; }
+.fo-line { margin-top: 14px; font-size: 13px; color: var(--muted); }
 .sources { margin-top: 24px; }
 .sources h2 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
 .sources ul { margin: 0 0 6px; padding-left: 18px; }
@@ -113,3 +126,8 @@ fieldset.include legend { color: var(--muted); font-size: 12px; padding: 0 4px; 
 .ed-foot { display: flex; gap: 8px; margin-top: 18px; align-items: center; }
 .spacer { flex: 1; }
 @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+
+.photo-pick { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.photo-pick img, .photo-pick .photo-empty { width: 64px; height: 64px; border-radius: 6px; object-fit: cover; background: var(--grid, #8883); display: block; }
+.photo-pick label.btn { cursor: pointer; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

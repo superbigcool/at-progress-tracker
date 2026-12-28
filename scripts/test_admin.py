@@ -33,9 +33,18 @@ def check(name, cond, detail):
     print(("PASS " if cond else "FAIL ") + name + f"  ->  {detail}")
 
 
-st, body = call("POST", "/api/upload?kind=xlsx", XLSX.read_bytes(),
-                {**ORIGIN, "X-Filename": quote(XLSX.name)})
-check("upload spreadsheet", st == 200 and not (body.get("added") or body.get("updated")), (st, body))
+if "--upload-xlsx" in sys.argv:  # leaves a copy in data sources/previous/
+    st, body = call("POST", "/api/upload?kind=xlsx", XLSX.read_bytes(),
+                    {**ORIGIN, "X-Filename": quote(XLSX.name)})
+    check("upload spreadsheet", st == 200 and not (body.get("added") or body.get("updated")), (st, body))
+
+gpx_file = sorted((ROOT / "data sources" / "farout data").glob("*.gpx"))[0]
+st, body = call("POST", "/api/upload?kind=gpx", gpx_file.read_bytes(),
+                {**ORIGIN, "X-Filename": quote(gpx_file.name)})
+check("re-upload existing GPX is a no-op", st == 200 and body.get("status") == "already imported", (st, body))
+
+st, body = call("POST", "/api/upload?kind=gpx", b"not a track", {**ORIGIN, "X-Filename": "bad.gpx"})
+check("reject non-GPX content", st == 400, (st, body))
 
 st, body = call("POST", "/api/upload?kind=xlsx", b"hello", {**ORIGIN, "X-Filename": "notes.txt"})
 check("reject wrong file type", st == 400, (st, body))

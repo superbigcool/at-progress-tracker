@@ -74,6 +74,10 @@ h1, h2, p { margin: 0; }
 .tile-value { font-size: 26px; font-weight: 600; margin-top: 2px; }
 .tile-unit { font-size: 14px; font-weight: 500; color: var(--text-secondary); }
 
+/* FarOut row */
+.section-label { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+.section-note { font-weight: 400; color: var(--text-secondary); font-size: 13px; margin-left: 6px; }
+
 /* Cards */
 .card {
   background: var(--surface-1); border: 1px solid var(--border);
@@ -150,6 +154,51 @@ h1, h2, p { margin: 0; }
 .state-table th:first-child, .state-table td:first-child { text-align: left; }
 .state-table th { color: var(--text-secondary); font-weight: 500; }
 
+/* Elevation profile */
+.profile { position: relative; width: 100%; height: 240px; touch-action: pan-y; }
+.profile svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.profile .grid line { stroke: var(--grid); stroke-width: 1; }
+.profile .axis text, .profile .states text { fill: var(--text-secondary); font-size: 11px; }
+.profile .states line { stroke: var(--grid); stroke-width: 1; }
+.profile .area-todo { fill: var(--todo-track); }
+.profile .line-todo { fill: none; stroke: var(--todo); stroke-width: 1.25; }
+.profile .area-done { fill: var(--done); fill-opacity: 0.18; }
+.profile .line-done { fill: none; stroke: var(--done); stroke-width: 2; stroke-linejoin: round; }
+.profile .cross { stroke: var(--text-secondary); stroke-width: 1; }
+.profile .dot { fill: var(--text-primary); stroke: var(--surface-1); stroke-width: 2; }
+@media (max-width: 640px) { .profile { height: 200px; } }
+
+/* Section table */
+.table-scroll { overflow-x: auto; margin-top: 12px; }
+.sec-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 1040px; }
+.sec-table th, .sec-table td { padding: 8px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top; }
+.sec-table th { color: var(--text-secondary); font-weight: 500; white-space: nowrap; }
+.sec-table th button {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.sec-table th button::after { content: ""; width: 10px; font-size: 10px; }
+.sec-table th[aria-sort="ascending"] button::after { content: "▲"; }
+.sec-table th[aria-sort="descending"] button::after { content: "▼"; }
+.sec-table th[aria-sort] { color: var(--text-primary); }
+.sec-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.sec-table th.num button { flex-direction: row-reverse; }
+.sec-table td.dates { white-space: nowrap; }
+.sec-table .toggle {
+  font: inherit; color: var(--text-primary); background: none; border: 0; padding: 0; cursor: pointer;
+  display: inline-flex; gap: 6px; align-items: baseline; text-align: left;
+}
+.sec-table .toggle .chev { display: inline-block; width: 10px; color: var(--text-secondary); transition: transform 0.15s; }
+.sec-table .toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.sec-table .toggle:focus-visible { outline: 2px solid var(--done); outline-offset: 2px; border-radius: 2px; }
+.sec-table tr.sec-row:hover { background: var(--page); }
+.sec-table tr.day-row td { background: var(--page); font-size: 13px; color: var(--text-secondary); border-bottom-color: var(--surface-1); }
+.sec-table tr.day-row td:first-child { padding-left: 26px; }
+.sec-table tr.day-row td.th-names, .sec-table tr.day-row td.num { color: var(--text-primary); }
+.sec-table .muted { color: var(--text-secondary); }
+.th-names { min-width: 220px; }
+.th-arrow { color: var(--text-secondary); padding: 0 4px; }
+
 /* Tooltip */
 .tooltip {
   position: fixed; z-index: 1000; pointer-events: none;
@@ -162,3 +211,20 @@ h1, h2, p { margin: 0; }
 .tooltip .muted { color: var(--text-secondary); }
 
 .foot { color: var(--text-secondary); font-size: 12px; margin-top: 8px; }
+
+/* YouTube link beside a section's dates */
+.sec-table td.dates { white-space: nowrap; }
+.sec-table .video-link { display: inline-flex; vertical-align: -4px; margin-left: 8px; color: var(--text-secondary); border-radius: 4px; }
+.sec-table .video-link:hover { color: var(--text-primary); }
+.sec-table .video-link:focus-visible { outline: 2px solid var(--done); outline-offset: 2px; }
+.sec-table .video-link .play { fill: var(--surface-1); }
+.sec-table .src-tag { font-size: 11px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+
+/* Instagram album thumbnail, first column of the Sections hiked table */
+.sec-table .photo-col { width: 56px; padding-right: 0; }
+.sec-table .photo-link { display: block; width: 56px; height: 56px; border-radius: 6px; overflow: hidden; background: var(--todo-track); }
+.sec-table .photo-link img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s; }
+.sec-table .photo-link:hover img { transform: scale(1.06); }
+.sec-table .photo-link:focus-visible { outline: 2px solid var(--done); outline-offset: 2px; }
+.sec-table tr.sec-row td { vertical-align: middle; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

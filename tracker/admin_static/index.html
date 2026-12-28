@@ -16,6 +16,8 @@
       <button type="button" id="btn-add">Add section</button>
       <label class="btn" for="file-xlsx">Upload spreadsheet</label>
       <input type="file" id="file-xlsx" accept=".xlsx" hidden>
+      <label class="btn" for="file-gpx">Upload FarOut tracks</label>
+      <input type="file" id="file-gpx" accept=".gpx" multiple hidden>
       <button type="button" id="btn-scan" title="Re-import every spreadsheet in the data sources folder">Scan data sources</button>
       <button type="button" id="btn-build" class="primary">Rebuild site</button>
     </div>
@@ -50,10 +52,29 @@
       </table>
     </div>
 
+    <section class="farout" aria-labelledby="fo-title">
+      <h2 id="fo-title">FarOut tracks</h2>
+      <p class="hint" id="fo-summary"></p>
+      <div id="fo-suggestions"></div>
+      <details id="fo-days-wrap">
+        <summary>Every tracked day</summary>
+        <div class="table-wrap">
+          <table class="sections days">
+            <thead><tr>
+              <th scope="col">Date</th><th scope="col">Source</th><th scope="col" class="num">Miles</th><th scope="col" class="num">Moving</th>
+              <th scope="col" class="num">Min/mi</th><th scope="col" class="num">Climb</th>
+              <th scope="col">Trail miles</th><th scope="col">Dir</th><th scope="col">Section</th>
+            </tr></thead>
+            <tbody id="fo-days"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
     <section class="sources">
       <h2>Data sources</h2>
       <ul id="source-files"></ul>
-      <p class="hint">Spreadsheets in <code>data sources/</code>. Uploading a file with the same name keeps the old copy in <code>data sources/previous/</code>. Apple Health and FarOut imports are coming next.</p>
+      <p class="hint">Spreadsheets in <code>data sources/</code> and GPX tracks in <code>data sources/farout data/</code>. Uploading a spreadsheet with the same name keeps the old copy in <code>data sources/previous/</code>. Apple Watch workouts come from <code>data sources/apple_health/</code> (run <code>python3 scripts/extract_health.py</code> on a new Health export, then Scan); they fill in days FarOut missed.</p>
     </section>
   </main>
 
@@ -72,6 +93,7 @@
       </fieldset>
 
       <div class="grid" id="ed-fields"></div>
+      <p class="fo-line" id="ed-farout" hidden></p>
       <ul class="warn-list" id="ed-warnings"></ul>
       <p class="error" id="ed-error" role="alert" hidden></p>
 

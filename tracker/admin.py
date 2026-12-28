@@ -25,21 +25,23 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import unquote, urlparse, parse_qs
 
-from . import build, model
-from .importers import xlsx
+from . import build, farout, health, instagram, model
+from .importers import gpx, xlsx
 
 STATIC = Path(__file__).resolve().parent / "admin_static"
 SOURCES = model.ROOT / "data sources"
 HOST, PORT = "127.0.0.1", 8766
 MAX_UPLOAD = 200 * 1024 * 1024
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
-UPLOAD_KINDS = {"xlsx": {".xlsx"}}
+UPLOAD_KINDS = {"xlsx": {".xlsx"}, "gpx": {".gpx"}}
 
 _lock = Lock()  # one writer at a time
 
 
-def section_view(s: dict, warns: dict) -> dict:
+def section_view(s: dict, warns: dict, fo: dict | None = None) -> dict:
+    fo = fo or {"notes": {}, "summaries": {}}
     return {
+        "farout": fo["summaries"].get(s["id"]),
         "id": s["id"],
         "source": s["source"],
         "include": s.get("include"),
@@ -50,8 +52,16 @@ def section_view(s: dict, warns: dict) -> dict:
         "source_row": s["imported"].get("source_row"),
         "overrides": s.get("overrides", {}),
         "effective": model.effective(s),
-        "warnings": warns.get(s["id"], []),
+        "warnings": warns.get(s["id"], []) + fo["notes"].get(s["id"], []),
+        "photo": instagram.public_photo(model.effective(s).get("instagram")),
     }
+
+
+def farout_state(sections: list[dict]) -> dict:
+    """FarOut + Apple Watch matching for the admin page (empty if nothing imported)."""
+    if not farout.CACHE.exists() and not health.CACHE.exists():
+        return {"notes": {}, "summaries": {}, "days": [], "suggestions": []}
+    return farout.match(sections)
 
 
 def source_files() -> list[dict]:
@@ -147,13 +157,20 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sections":
             sections = model.load()
             warns = model.warnings(sections)
+            fo = farout_state(sections)
             return self._json(200, {
                 "fields": model.FIELDS,
-                "sections": [section_view(s, warns) for s in sections],
+                "sections": [section_view(s, warns, fo) for s in sections],
                 "source_files": source_files(),
+                "farout": {"days": fo["days"], "suggestions": fo["suggestions"],
+                           "files": len(list(farout.FAROUT_DIR.glob("*.gpx"))) if farout.FAROUT_DIR.exists() else 0},
             })
         if path == "/api/stats":
             return self._json(200, build.compute_stats(build.included_sections()))
+        m = re.fullmatch(r"/media/ig/([A-Za-z0-9_-]+)\.jpg", path)
+        if m:  # album thumbnails live with the public site
+            f = instagram.MEDIA / f"{m.group(1)}.jpg"
+            return self._send(200, f.read_bytes(), "image/jpeg") if f.is_file() else self._error(404, "not found")
         # static files
         name = "index.html" if path in ("/", "") else path.lstrip("/")
         f = (STATIC / name).resolve()
@@ -173,13 +190,20 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/upload":
             kind = parse_qs(url.query).get("kind", [""])[0]
             return self._upload(kind)
+        m = re.fullmatch(r"/api/sections/([\w.\-]+)/photo", url.path)
+        if m:
+            return self._upload_photo(unquote(m.group(1)))
         if url.path == "/api/scan":
             files = source_files()
-            if not files:
-                raise ValueError('no spreadsheet found in "data sources/"')
             with _lock:
                 reports = [import_xlsx(SOURCES / f["name"]) for f in files if f["kind"] == "xlsx"]
-            return self._json(200, {"reports": reports})
+                fo = farout.scan() if farout.FAROUT_DIR.exists() else None
+                hl = health.scan() if health.WORKOUTS.exists() else None
+            if not reports and not fo and not hl:
+                raise ValueError('nothing to import in "data sources/"')
+            if hl:  # counts only: the workout list is long
+                hl = {**hl, "added": len(hl["added"]), "removed": len(hl["removed"])}
+            return self._json(200, {"reports": reports, "farout": fo, "health": hl})
         if url.path == "/api/build":
             with _lock:
                 stats = build.build()
@@ -204,7 +228,12 @@ class Handler(BaseHTTPRequestHandler):
                 s["include"] = body["include"]
             model.save(sections)
             warns = model.warnings(sections)
-        self._json(200, section_view(s, warns))
+        view = section_view(s, warns, farout_state(sections))
+        if "instagram" in body.get("fields", {}) and model.effective(s).get("instagram") and not view["photo"]:
+            r = instagram.sync([s])   # new album link: try for its first photo
+            view["photo"] = instagram.public_photo(model.effective(s).get("instagram"))
+            view["photo_note"] = (r["missing"] + r["errors"] + [""])[0].split(": ", 1)[-1] or None
+        self._json(200, view)
 
     def _delete(self):
         m = re.fullmatch(r"/api/sections/([\w.\-]+)", urlparse(self.path).path)
@@ -226,7 +255,9 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 < n <= MAX_UPLOAD:
             raise ValueError("empty or too-large upload")
         data = self.rfile.read(n)
-        if kind == "xlsx" and not data.startswith(b"PK"):
+        if kind == "gpx":
+            return self._upload_gpx(name, data)
+        if not data.startswith(b"PK"):
             raise ValueError("that doesn't look like an .xlsx file")
         SOURCES.mkdir(exist_ok=True)
         dest = SOURCES / name
@@ -239,6 +270,42 @@ class Handler(BaseHTTPRequestHandler):
             dest.write_bytes(data)
             report = import_xlsx(dest)
         self._json(200, report)
+
+    def _upload_photo(self, sid: str):
+        """Thumbnail for a section's Instagram album, from an uploaded photo."""
+        n = int(self.headers.get("Content-Length") or 0)
+        if not 0 < n <= instagram.MAX_BYTES:
+            raise ValueError("empty or too-large photo (25 MB max)")
+        data = self.rfile.read(n)
+        with _lock:
+            sections = model.load()
+            s = model.find(sections, sid)
+            url = model.effective(s).get("instagram")
+            if not url:
+                raise ValueError("add the Instagram album link first, then the photo")
+            instagram.save_thumb(url, data)
+            warns = model.warnings(sections)
+        self._json(200, section_view(s, warns, farout_state(sections)))
+
+    def _upload_gpx(self, name: str, data: bytes):
+        head = data[:2000].lstrip()
+        if not (head.startswith(b"<?xml") or head.startswith(b"<gpx")) or b"<gpx" not in head:
+            raise ValueError(f"{name} doesn't look like a GPX file")
+        farout.FAROUT_DIR.mkdir(parents=True, exist_ok=True)
+        dest = farout.FAROUT_DIR / name
+        with _lock:
+            if dest.exists() and dest.read_bytes() == data:
+                return self._json(200, {"file": name, "status": "already imported"})
+            if dest.exists():  # different file, same name: keep both
+                dest = dest.with_name(f"{dest.stem}-{datetime.now():%Y%m%d%H%M%S}{dest.suffix}")
+            dest.write_bytes(data)
+            try:
+                gpx.read_points(dest)
+            except Exception as e:
+                dest.unlink()
+                raise ValueError(f"{name}: couldn't read the track ({e})")
+            report = farout.scan()
+        self._json(200, {"file": dest.name, "status": "imported", **report})
 
 
 def serve(port: int = PORT) -> None:
