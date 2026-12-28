@@ -3,6 +3,10 @@
 Tracks Tim's section-hiking progress on the Appalachian Trail and publishes a
 map and summary numbers as a static site.
 
+**Live site:** https://superbigcool.github.io/at-progress-tracker/. GitHub Pages
+publishes `site/` on every push to `main` that changes it, so the steps to
+update are: rebuild (admin tool or `python3 -m tracker build`), commit, push.
+
 Uses only Python 3's standard library, so there's nothing to install.
 
 ## Layout
