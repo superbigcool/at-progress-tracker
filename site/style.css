@@ -230,6 +230,12 @@ h1, h2, p { margin: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Elevation profile zoom */
+.profile .shelters circle { fill: var(--text-secondary); stroke: var(--surface-1); stroke-width: 1.5; }
+.profile .shelters text {
+  fill: var(--text-secondary); font-size: 10px; pointer-events: none;
+  paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round;
+}
+.leaflet-tooltip.shelter-label { font-size: 11px; }
 .profile .sel { fill: var(--done); fill-opacity: 0.15; stroke: var(--done); stroke-width: 1; }
 .pf-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 6px; }
 .pf-range { margin: 0; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

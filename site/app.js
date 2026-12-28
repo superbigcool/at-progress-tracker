@@ -230,7 +230,36 @@
 
   // ------------------------------------------------- optional data files
   const optional = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const [sections, profile] = await Promise.all([optional("data/sections.json"), optional("data/profile.json")]);
+  const [sections, profile, shelters] = await Promise.all([
+    optional("data/sections.json"), optional("data/profile.json"), optional("data/shelters.json"),
+  ]);
+  // Shelters on the map: small dots from zoom 9, with names always shown from
+  // zoom 12 (hover or tap for the name before that).
+  if (shelters && shelters.length) {
+    const SHOW_ZOOM = 9, LABEL_ZOOM = 12;
+    const style = () => ({ radius: 3.5, weight: 1.5, color: css("--surface-1"), fillColor: css("--text-secondary"), fillOpacity: 1 });
+    const group = L.layerGroup();
+    const dots = shelters.map(([mi, name]) =>
+      L.circleMarker(atMile(mi), style()).bindTooltip(`${name.replace(/&/g, "&amp;").replace(/</g, "&lt;")} · mile ${fmt(mi)}`, {
+        direction: "right", offset: [6, 0], className: "map-label shelter-label",
+      }).addTo(group));
+    let labelled = null;
+    const sync = () => {
+      const z = map.getZoom();
+      if (z >= SHOW_ZOOM) group.addTo(map); else group.remove();
+      const want = z >= LABEL_ZOOM;
+      if (want === labelled) return;
+      labelled = want;
+      dots.forEach((d) => {
+        const t = d.getTooltip();
+        d.unbindTooltip().bindTooltip(t.getContent(), { ...t.options, permanent: want });
+      });
+    };
+    map.on("zoomend", sync);
+    sync();
+    dark.addEventListener("change", () => dots.forEach((d) => d.setStyle(style())));
+  }
+
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtDate = (d) => new Date(d + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   function fmtRange(a, b) {
@@ -338,6 +367,7 @@
         if (seg.length > 1) svg += `<path class="area-done" d="${area(seg)}"/><path class="line-done" d="${line(seg)}"/>`;
       }
       svg += `</g>`;
+      svg += shelterMarks(a, b, x, y, m, base);
       svg += `<rect class="sel" id="pf-sel" x="0" y="${m.t}" width="0" height="${base - m.t}" visibility="hidden"/>`;
       svg += `<line class="cross" id="pf-cross" x1="0" x2="0" y1="${m.t}" y2="${base}" visibility="hidden"/>`;
       svg += `<circle class="dot" id="pf-dot" r="4" cx="0" cy="0" visibility="hidden"/></svg>`;
@@ -353,6 +383,46 @@
       $("pf-left").disabled = !zoomed() || a <= 0;
       $("pf-right").disabled = !zoomed() || b >= L_MI;
     }
+
+    // Shelters: ticks on the elevation line once zoomed in, names once there
+    // is room. Labels read upward on whichever side of the line has more
+    // space, thinned so they never overlap, and shortened to fit.
+    const SHELTER_TICKS_MI = 400, SHELTER_LABELS_MI = 150, LABEL_GAP_PX = 13, CHAR_PX = 5.6;
+    const ftAt = (mi) => pts[Math.max(0, Math.min(pts.length - 1, Math.round(mi / step)))][1];
+    const shortName = (n) => n.replace(/ Shelter$/, "");
+    function shelterMarks(a, b, x, y, m, base) {
+      if (!shelters || b - a > SHELTER_TICKS_MI) return "";
+      const inView = shelters.filter(([mi]) => mi >= a && mi <= b);
+      let out = `<g class="shelters">`;
+      for (const [mi] of inView) out += `<circle cx="${x(mi).toFixed(1)}" cy="${y(ftAt(mi)).toFixed(1)}" r="2.5"/>`;
+      if (b - a <= SHELTER_LABELS_MI) {
+        let lastX = -Infinity;
+        for (const [mi, name] of inView) {
+          const px = x(mi), py = y(ftAt(mi));
+          if (px - lastX < LABEL_GAP_PX) continue;
+          const above = py - m.t - 6, below = base - py - 6;
+          const room = Math.max(above, below);
+          const fit = Math.floor(room / CHAR_PX);
+          if (fit < 5) continue;
+          let label = shortName(name);
+          if (label.length > fit) label = label.slice(0, fit - 1).trimEnd() + "…";
+          lastX = px;
+          // rotate(-90): text runs upward; "start" grows up from the dot, "end" ends just below it
+          const [ty, anchor] = above >= below ? [py - 6, "start"] : [py + 6, "end"];
+          out += `<text transform="translate(${(px + 3.5).toFixed(1)},${ty.toFixed(1)}) rotate(-90)" text-anchor="${anchor}">${esc(label)}</text>`;
+        }
+      }
+      return out + `</g>`;
+    }
+    const shelterNear = (mi) => {
+      if (!shelters) return null;
+      let best = null;
+      for (const s of shelters) {
+        const d = Math.abs(s[0] - mi);
+        if (d <= 0.3 && (!best || d < best.d)) best = { d, name: s[1] };
+      }
+      return best && best.name;
+    };
 
     const stateSpan = (a, b) => {
       const names = statesBetween(a, b);
@@ -395,6 +465,8 @@
       dot.setAttribute("cx", x(pm)); dot.setAttribute("cy", y(ft)); dot.setAttribute("visibility", "visible");
       const h = hikedAt(pm);
       let html = `<strong>${ft.toLocaleString()} ft</strong> · mile ${fmt(pm)}<br><span class="muted">${esc(stateAt(pm))}</span>`;
+      const near = shelterNear(pm);
+      if (near) html += `<br>${esc(near)}`;
       if (h) {
         html += `<br>Hiked ${h.day ? fmtDate(h.day.date) : fmtRange(h.s.start_date, h.s.end_date)}`;
         const mph = h.day ? h.day.pace_mph : h.s.pace_mph;

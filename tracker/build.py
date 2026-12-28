@@ -100,6 +100,7 @@ def compute_stats(recs: list[dict]) -> dict:
 
 
 PUBLIC_SECTIONS = model.ROOT / "site" / "data" / "sections.json"
+PUBLIC_SHELTERS = model.ROOT / "site" / "data" / "shelters.json"
 
 
 def _pace(mi: float, secs: float):
@@ -236,4 +237,7 @@ def build() -> dict:
     PUBLIC_STATS.parent.mkdir(parents=True, exist_ok=True)
     PUBLIC_STATS.write_text(json.dumps(stats, indent=2) + "\n")
     PUBLIC_SECTIONS.write_text(json.dumps(public_sections(sections), indent=1) + "\n")
+    # Shelter names and mile markers (public NPS data) for the profile and map.
+    shelters = [[t["mile"], t["name"]] for t in reference.Trailheads().items if t.get("kind") == "shelter"]
+    PUBLIC_SHELTERS.write_text(json.dumps(shelters, separators=(",", ":")) + "\n")
     return stats
