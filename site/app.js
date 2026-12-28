@@ -32,7 +32,8 @@
   $("t-left").textContent = fmt(stats.miles_remaining);
   $("t-sections").textContent = fmt0(stats.sections);
   $("t-days").textContent = fmt0(stats.trail_days);
-  $("t-pace").textContent = fmt(stats.avg_miles_per_day);
+  // Time per mile, from moving time on GPS-tracked days (the only days with a clock).
+  $("t-pace").textContent = (stats.tracked && pace(stats.tracked.avg_moving_mph)) || "–";
   $("t-avgsec").textContent = fmt(stats.avg_section_miles);
   $("t-longest").textContent = fmt(stats.longest_section_miles);
 
@@ -246,12 +247,10 @@
   }
   const hm = (s) => (s ? `${Math.floor(s / 3600)}:${String(Math.round((s % 3600) / 60)).padStart(2, "0")}` : "–");
 
-  let zoomProfile = null;   // set by the elevation profile below
 
-  // Zoomed in, the hiked line splits into its sections in alternating shades
-  // of blue, each with its own hover readout. Zoomed out, the merged
-  // stretches stay (sections are too short to tell apart there).
-  const DETAIL_ZOOM = 9;
+  // From zoom 5 (about the whole trail) the hiked line splits into its
+  // sections in alternating shades of blue, each with its own hover readout.
+  const DETAIL_ZOOM = 5;
   const detail = L.layerGroup();
   if (sections && sections.length) {
     [...sections].sort((p, q) => Math.min(p.start_mile, p.end_mile) - Math.min(q.start_mile, q.end_mile)).forEach((s, i) => {
@@ -268,7 +267,6 @@
       hit.on("mouseout", () => { line.setStyle({ weight: 5 }); hideTip(); });
       hit.on("click", (e) => {
         map.fitBounds(line.getBounds(), { padding: [30, 30] });
-        if (zoomProfile) zoomProfile(a, b);
         showTip(html, e.originalEvent.clientX, e.originalEvent.clientY);
       });
     });
@@ -277,7 +275,7 @@
 
   // Shelters, only where a hiking day or section starts or ends: dots from
   // zoom 7 (hover or tap for the name), names always shown from zoom 9.
-  const SHELTER_ZOOM = 7;
+  const SHELTER_ZOOM = 7, SHELTER_LABEL_ZOOM = 9;
   const shelterGroup = L.layerGroup();
   const shelterDots = [];
   if (shelters && sections) {
@@ -303,11 +301,12 @@
     if (near) detail.addTo(map); else detail.remove();
     doneLayers.forEach((d) => d.line.setStyle({ opacity: near && sections ? 0 : 1 }));
     if (z >= SHELTER_ZOOM) shelterGroup.addTo(map); else shelterGroup.remove();
-    if (near === labelled) return;
-    labelled = near;
+    const named = z >= SHELTER_LABEL_ZOOM;
+    if (named === labelled) return;
+    labelled = named;
     shelterDots.forEach((d) => {
       const tt = d.getTooltip();
-      d.unbindTooltip().bindTooltip(tt.getContent(), { ...tt.options, permanent: near });
+      d.unbindTooltip().bindTooltip(tt.getContent(), { ...tt.options, permanent: named });
     });
   }
   map.on("zoomend", syncZoom);
@@ -419,11 +418,10 @@
       // controls and readout
       $("pf-range").textContent = zoomed()
         ? `Miles ${fmt(a)}–${fmt(b)} (${fmt(b - a)} mi)${stateSpan(a, b)}`
-        : "Whole trail. Drag across the profile to zoom in.";
+        : "Whole trail. Double-click or use + to zoom in.";
       $("pf-out").disabled = $("pf-reset").disabled = !zoomed();
       $("pf-in").disabled = b - a <= MIN_SPAN + 0.01;
-      $("pf-left").disabled = !zoomed() || a <= 0;
-      $("pf-right").disabled = !zoomed() || b >= L_MI;
+      host.classList.toggle("pannable", zoomed());
     }
 
     // Shelters: ticks on the elevation line once zoomed in, names once there
@@ -480,22 +478,19 @@
       return view.a + f * (view.b - view.a);
     }
 
-    function setView(a, b, { fitMap = true } = {}) {
+    // The profile has its own view: changing it never moves the map (and the
+    // map never moves the profile). Only the hover dot is shared.
+    function setView(a, b) {
       let span = Math.max(MIN_SPAN, Math.min(L_MI, b - a));
       a = Math.max(0, Math.min(L_MI - span, (a + b) / 2 - span / 2));
       view = { a, b: a + span };
-      leave();
       drawProfile();
-      if (!fitMap) return;
-      if (zoomed()) map.flyToBounds(L.latLngBounds(slice(view.a, view.b)), { padding: [30, 30], duration: 0.6 });
-      else map.flyToBounds(trailBounds, { padding: [20, 20], duration: 0.6 });
     }
     const zoomBy = (k, center = (view.a + view.b) / 2) => {
       const span = (view.b - view.a) * k;
       const f = (center - view.a) / (view.b - view.a);       // keep `center` under the same spot
       setView(center - f * span, center - f * span + span);
     };
-    const pan = (dir) => setView(view.a + dir * (view.b - view.a) / 2, view.b + dir * (view.b - view.a) / 2);
 
     function hover(ev) {
       if (!geom) return;
@@ -527,32 +522,50 @@
       if (map.hasLayer(marker)) map.removeLayer(marker);
     }
 
-    // Drag across the profile to zoom into that stretch. A short press is a
-    // tap (shows the readout), so touch screens get both.
-    let drag = null;
+    // Drag sideways to pan (when zoomed in); shift-drag across a stretch to
+    // zoom into it. A short press is a tap (shows the readout), so touch
+    // screens get both. Double-click zooms in there, shift-double-click out.
+    let drag = null, raf = 0;
+    const plotW = () => geom.W - geom.m.l - geom.m.r;
     host.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0) return;
-      drag = { x0: ev.clientX, m0: mileAt(ev.clientX), id: ev.pointerId, moved: false };
+      drag = { x0: ev.clientX, m0: mileAt(ev.clientX), a0: view.a, b0: view.b, id: ev.pointerId,
+               moved: false, select: ev.shiftKey };
       hover(ev);
     });
     host.addEventListener("pointermove", (ev) => {
       if (!drag || ev.pointerId !== drag.id) return hover(ev);
       if (!drag.moved && Math.abs(ev.clientX - drag.x0) < 6) return hover(ev);
-      if (!drag.moved) { drag.moved = true; host.setPointerCapture(ev.pointerId); leave(); }
-      const { x } = geom;
-      const m1 = mileAt(ev.clientX);
-      const sel = host.querySelector("#pf-sel");
-      sel.setAttribute("x", x(Math.min(drag.m0, m1)));
-      sel.setAttribute("width", Math.abs(x(m1) - x(drag.m0)));
-      sel.setAttribute("visibility", "visible");
-      showTip(`Zoom to miles ${fmt(Math.min(drag.m0, m1))}–${fmt(Math.max(drag.m0, m1))}`, ev.clientX, host.getBoundingClientRect().top + 30);
+      if (!drag.moved) {
+        if (!drag.select && !zoomed()) return hover(ev);   // nothing to pan at the whole trail
+        drag.moved = true; try { host.setPointerCapture(ev.pointerId); } catch {} leave();
+        host.classList.toggle("panning", !drag.select);
+      }
+      if (drag.select) {
+        const { x } = geom;
+        const m1 = mileAt(ev.clientX);
+        const sel = host.querySelector("#pf-sel");
+        sel.setAttribute("x", x(Math.min(drag.m0, m1)));
+        sel.setAttribute("width", Math.abs(x(m1) - x(drag.m0)));
+        sel.setAttribute("visibility", "visible");
+        showTip(`Zoom to miles ${fmt(Math.min(drag.m0, m1))}–${fmt(Math.max(drag.m0, m1))}`, ev.clientX, host.getBoundingClientRect().top + 30);
+        return;
+      }
+      const d = drag, cx = ev.clientX;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const dm = ((d.x0 - cx) / plotW()) * (d.b0 - d.a0);
+        setView(d.a0 + dm, d.b0 + dm);
+      });
     });
     const endDrag = (ev) => {
       if (!drag || ev.pointerId !== drag.id) return;
       const d = drag;
       drag = null;
+      host.classList.remove("panning");
       if (!d.moved) return;
       hideTip();
+      if (!d.select) return;
       const m1 = mileAt(ev.clientX);
       if (ev.type === "pointerup" && Math.abs(m1 - d.m0) > (view.b - view.a) / 200) setView(Math.min(d.m0, m1), Math.max(d.m0, m1));
       else drawProfile();
@@ -560,17 +573,11 @@
     host.addEventListener("pointerup", endDrag);
     host.addEventListener("pointercancel", endDrag);
     host.addEventListener("pointerleave", () => { if (!drag) leave(); });
-    host.addEventListener("dblclick", (ev) => zoomBy(2, mileAt(ev.clientX)));
+    host.addEventListener("dblclick", (ev) => zoomBy(ev.shiftKey ? 2 : 0.5, mileAt(ev.clientX)));
 
     $("pf-in").addEventListener("click", () => zoomBy(0.5));
     $("pf-out").addEventListener("click", () => zoomBy(2));
-    $("pf-left").addEventListener("click", () => pan(-1));
-    $("pf-right").addEventListener("click", () => pan(1));
     $("pf-reset").addEventListener("click", () => setView(0, L_MI));
-
-    // Zoom the profile to a hiked stretch when one is clicked on the map.
-    zoomProfile = (a, b) => setView(a - 2, b + 2, { fitMap: false });
-    doneLayers.forEach((d) => d.hit.on("click", () => zoomProfile(d.a, d.b)));
 
     drawProfile();
     let rt;

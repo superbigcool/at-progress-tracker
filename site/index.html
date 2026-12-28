@@ -12,6 +12,13 @@
 <body>
   <main class="viz-root">
     <header class="hero">
+      <svg class="at-badge" viewBox="0 0 64 64" role="img" aria-label="AT">
+        <rect width="64" height="64" rx="10" fill="#000"/>
+        <g fill="none" stroke="#fff" stroke-width="5.5" stroke-linejoin="miter" stroke-linecap="butt">
+          <path d="M19 35 L32 9 L45 35"/><path d="M24.5 26 H39.5"/>
+          <path d="M17 41.5 H47"/><path d="M32 41.5 V57"/>
+        </g>
+      </svg>
       <p class="eyebrow">Appalachian Trail · Tim's section hiking adventure</p>
       <h1><span id="hero-miles">–</span> <span class="hero-unit">miles hiked</span></h1>
       <p class="hero-sub"><span id="hero-pct">–</span> of the <span id="hero-length">–</span>-mile trail, Georgia to Maine</p>
@@ -24,7 +31,7 @@
       <div class="tile"><p class="tile-label">Miles left</p><p class="tile-value" id="t-left">–</p></div>
       <div class="tile"><p class="tile-label">Sections hiked</p><p class="tile-value" id="t-sections">–</p></div>
       <div class="tile"><p class="tile-label">Days on trail</p><p class="tile-value" id="t-days">–</p></div>
-      <div class="tile"><p class="tile-label">Average pace</p><p class="tile-value"><span id="t-pace">–</span> <span class="tile-unit">mi/day</span></p></div>
+      <div class="tile"><p class="tile-label">Average pace</p><p class="tile-value"><span id="t-pace">–</span> <span class="tile-unit">min/mi</span></p></div>
       <div class="tile"><p class="tile-label">Average section</p><p class="tile-value"><span id="t-avgsec">–</span> <span class="tile-unit">mi</span></p></div>
       <div class="tile"><p class="tile-label">Longest section</p><p class="tile-value"><span id="t-longest">–</span> <span class="tile-unit">mi</span></p></div>
     </section>
@@ -64,15 +71,13 @@
       <div class="pf-bar">
         <p id="pf-range" class="pf-range" aria-live="polite"></p>
         <div class="pf-zoom" role="group" aria-label="Zoom the elevation profile">
-          <button type="button" id="pf-left" aria-label="Pan south" title="Pan south">◀</button>
           <button type="button" id="pf-out" aria-label="Zoom out" title="Zoom out">−</button>
           <button type="button" id="pf-in" aria-label="Zoom in" title="Zoom in">+</button>
-          <button type="button" id="pf-right" aria-label="Pan north" title="Pan north">▶</button>
           <button type="button" id="pf-reset" class="pf-reset">Whole trail</button>
         </div>
       </div>
       <div id="profile" class="profile" role="img" aria-label="Elevation profile of the Appalachian Trail with hiked stretches highlighted"></div>
-      <p class="note">Hover over or tap the profile to see elevation, mile marker and pace; the spot is marked on the map above. Drag across a stretch to zoom in (the map follows), double-click to zoom out, or use the buttons. Clicking a blue stretch on the map zooms the profile to it. Shelters appear as dots, with their names, once you zoom in on the profile or the map. Elevation: NASA/USGS SRTM via Open Topo Data, every quarter mile. Shelters: National Park Service.</p>
+      <p class="note">Hover over or tap the profile to see elevation, mile marker and pace; the spot is marked on the map above. Zoom with the buttons or by double-clicking (shift-double-click zooms out); once zoomed in, drag sideways to move along the trail, or shift-drag across a stretch to zoom to it. The profile and the map zoom separately. Shelters appear as dots, with their names, once you zoom in on the profile or the map. Elevation: NASA/USGS SRTM via Open Topo Data, every quarter mile. Shelters: National Park Service.</p>
     </section>
 
     <section class="card" aria-labelledby="states-title">

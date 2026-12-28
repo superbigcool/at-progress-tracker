@@ -52,7 +52,9 @@ body { background: #f9f9f9; }
 h1, h2, p { margin: 0; }
 
 /* Hero */
-.hero { margin-bottom: 24px; }
+.hero { margin-bottom: 24px; position: relative; }
+.at-badge { position: absolute; top: 0; right: 0; width: 72px; height: 72px; border-radius: 10px; box-shadow: 0 0 0 1px var(--border); }
+@media (max-width: 640px) { .at-badge { width: 52px; height: 52px; } }
 .eyebrow { color: var(--text-secondary); font-size: 14px; margin-bottom: 4px; }
 .hero h1 { font-size: 56px; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; }
 .hero-unit { font-size: 24px; font-weight: 500; color: var(--text-secondary); letter-spacing: 0; }
@@ -238,6 +240,8 @@ h1, h2, p { margin: 0; }
   paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round;
 }
 .leaflet-tooltip.shelter-label { font-size: 11px; }
+.profile.pannable { cursor: grab; }
+.profile.panning { cursor: grabbing; }
 .profile .sel { fill: var(--done); fill-opacity: 0.15; stroke: var(--done); stroke-width: 1; }
 .pf-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 6px; }
 .pf-range { margin: 0; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
