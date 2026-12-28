@@ -61,8 +61,18 @@
           <li><span class="key key-todo"></span>Still to hike</li>
         </ul>
       </div>
-      <div id="profile" class="profile" role="img" aria-label="Elevation profile of the whole Appalachian Trail with hiked stretches highlighted"></div>
-      <p class="note">Hover over or tap the profile to see elevation, mile marker and pace; the spot is marked on the map above. Elevation: NASA/USGS SRTM via Open Topo Data, every quarter mile.</p>
+      <div class="pf-bar">
+        <p id="pf-range" class="pf-range" aria-live="polite"></p>
+        <div class="pf-zoom" role="group" aria-label="Zoom the elevation profile">
+          <button type="button" id="pf-left" aria-label="Pan south" title="Pan south">◀</button>
+          <button type="button" id="pf-out" aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" id="pf-in" aria-label="Zoom in" title="Zoom in">+</button>
+          <button type="button" id="pf-right" aria-label="Pan north" title="Pan north">▶</button>
+          <button type="button" id="pf-reset" class="pf-reset">Whole trail</button>
+        </div>
+      </div>
+      <div id="profile" class="profile" role="img" aria-label="Elevation profile of the Appalachian Trail with hiked stretches highlighted"></div>
+      <p class="note">Hover over or tap the profile to see elevation, mile marker and pace; the spot is marked on the map above. Drag across a stretch to zoom in (the map follows), double-click to zoom out, or use the buttons. Clicking a blue stretch on the map zooms the profile to it. Elevation: NASA/USGS SRTM via Open Topo Data, every quarter mile.</p>
     </section>
 
     <section class="card" aria-labelledby="states-title">

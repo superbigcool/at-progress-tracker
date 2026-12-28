@@ -115,7 +115,7 @@
       map.fitBounds(line.getBounds(), { padding: [30, 30] });
       showTip(html, e.originalEvent.clientX, e.originalEvent.clientY); // touch screens have no hover
     });
-    return { a, b, line };
+    return { a, b, line, hit };
   });
 
   function statesBetween(a, b) {
@@ -271,67 +271,125 @@
   if (profile && profile.points && profile.points.length > 10) {
     $("profile-card").hidden = false;
     const pts = profile.points;
+    const step = profile.step_mi || 0.25;
+    const L_MI = stats.trail_length;
+    const MIN_SPAN = 2;                       // narrowest zoom, in miles
     const host = $("profile");
     const marker = L.circleMarker([0, 0], { radius: 6, weight: 2, color: css("--surface-1"), fillColor: css("--text-primary"), fillOpacity: 1, interactive: false });
     let geom = null;
+    let view = { a: 0, b: L_MI };             // visible mile range
+
+    // State bands along the top. The trail weaves along some state lines, so
+    // short blips (< 20 mi) fold into their neighbor; a long shared stretch
+    // like the Smokies keeps a combined "NC/TN" label.
+    const blocks = [];
+    runs.forEach((r, i) => {
+      const last = blocks[blocks.length - 1];
+      const border = (q) => !!q && q.state.includes("/");
+      const blip = r.to - r.from < 20 && (border(r) || border(runs[i - 1]) || border(runs[i + 1]));
+      if (last && (blip || last.state === r.state)) { last.to = r.to; return; }
+      blocks.push({ state: r.state, from: r.from, to: r.to });
+    });
+
+    // A "nice" tick step giving at most `n` ticks over `span`.
+    const niceStep = (span, n, steps) => steps.find((s) => span / s <= n) || steps[steps.length - 1];
+    const zoomed = () => view.b - view.a < L_MI - 0.01;
 
     function drawProfile() {
       const W = host.clientWidth, H = host.clientHeight;
       const m = { l: 46, r: 8, t: 22, b: 24 };
-      const maxFt = Math.ceil(Math.max(...pts.map((p) => p[1])) / 1000) * 1000;
-      const x = (mi) => m.l + (mi / stats.trail_length) * (W - m.l - m.r);
-      const y = (ft) => m.t + (1 - ft / maxFt) * (H - m.t - m.b);
+      const { a, b } = view;
+      const i0 = Math.max(0, Math.floor(a / step) - 1), i1 = Math.min(pts.length - 1, Math.ceil(b / step) + 1);
+      const vis = pts.slice(i0, i1 + 1);
+      // y range: from 0 for the whole trail; fitted to the stretch when zoomed in
+      const hiFt = Math.max(...vis.map((p) => p[1])), loFt = Math.min(...vis.map((p) => p[1]));
+      const stepFt = zoomed() ? niceStep(hiFt - loFt || 100, 5, [50, 100, 200, 250, 500, 1000, 2000]) : (hiFt > 4000 ? 2000 : 1000);
+      const yMin = zoomed() ? Math.floor(loFt / stepFt) * stepFt : 0;
+      const yMax = Math.max(yMin + stepFt, Math.ceil(hiFt / stepFt) * stepFt);
+      const x = (mi) => m.l + ((mi - a) / (b - a)) * (W - m.l - m.r);
+      const y = (ft) => m.t + (1 - (ft - yMin) / (yMax - yMin)) * (H - m.t - m.b);
+      const base = y(yMin);
       const line = (arr) => arr.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
-      const area = (arr) => `${line(arr)}L${x(arr[arr.length - 1][0]).toFixed(1)},${y(0)}L${x(arr[0][0]).toFixed(1)},${y(0)}Z`;
+      const area = (arr) => `${line(arr)}L${x(arr[arr.length - 1][0]).toFixed(1)},${base}L${x(arr[0][0]).toFixed(1)},${base}Z`;
 
-      let svg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
-      // gridlines + y labels
+      let svg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><clipPath id="pf-clip">` +
+        `<rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}"/></clipPath></defs>`;
       svg += `<g class="grid">`;
-      const stepFt = maxFt > 4000 ? 2000 : 1000;
-      for (let ft = 0; ft <= maxFt; ft += stepFt) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(ft)}" y2="${y(ft)}"/>`;
+      for (let ft = yMin; ft <= yMax; ft += stepFt) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(ft)}" y2="${y(ft)}"/>`;
       svg += `</g><g class="axis">`;
-      for (let ft = 0; ft <= maxFt; ft += stepFt) svg += `<text x="${m.l - 6}" y="${y(ft) + 4}" text-anchor="end">${ft.toLocaleString()}</text>`;
+      for (let ft = yMin; ft <= yMax; ft += stepFt) svg += `<text x="${m.l - 6}" y="${y(ft) + 4}" text-anchor="end">${ft.toLocaleString()}</text>`;
       svg += `<text x="${m.l - 6}" y="${m.t - 8}" text-anchor="end">ft</text>`;
-      const stepMi = W < 600 ? 500 : 250;
-      for (let mi = 0; mi <= stats.trail_length; mi += stepMi) svg += `<text x="${x(mi)}" y="${H - 6}" text-anchor="middle">${mi.toLocaleString()}</text>`;
-      svg += `</g>`;
-      // State bands along the top. The trail weaves along some state lines, so
-      // short blips (< 20 mi) fold into their neighbor; a long shared stretch
-      // like the Smokies keeps a combined "NC/TN" label.
-      svg += `<g class="states">`;
-      const blocks = [];
-      runs.forEach((r, i) => {
-        const last = blocks[blocks.length - 1];
-        const border = (q) => !!q && q.state.includes("/");
-        const short = r.to - r.from < 20;
-        const blip = short && (border(r) || border(runs[i - 1]) || border(runs[i + 1]));
-        if (last && (blip || last.state === r.state)) { last.to = r.to; return; }
-        blocks.push({ state: r.state, from: r.from, to: r.to });
-      });
-      blocks.forEach((b, i) => {
-        if (i) svg += `<line x1="${x(b.from)}" x2="${x(b.from)}" y1="${m.t - 14}" y2="${y(0)}"/>`;
-        if (x(b.to) - x(b.from) > 8 * b.state.length) svg += `<text x="${(x(b.from) + x(b.to)) / 2}" y="${m.t - 8}" text-anchor="middle">${b.state}</text>`;
-      });
-      svg += `</g>`;
-      svg += `<path class="area-todo" d="${area(pts)}"/><path class="line-todo" d="${line(pts)}"/>`;
-      for (const [a, b] of stats.completed_ranges) {
-        const seg = pts.filter((p) => p[0] >= a && p[0] <= b);
+      const stepMi = niceStep(b - a, Math.max(3, Math.floor((W - m.l - m.r) / 80)), [0.5, 1, 2, 5, 10, 25, 50, 100, 250, 500]);
+      for (let mi = Math.ceil(a / stepMi) * stepMi; mi <= b + 1e-9; mi += stepMi) {
+        svg += `<text x="${x(mi)}" y="${H - 6}" text-anchor="middle">${(+mi.toFixed(1)).toLocaleString()}</text>`;
+      }
+      svg += `</g><g class="states">`;
+      for (const bl of blocks) {
+        if (bl.to <= a || bl.from >= b) continue;
+        const l = x(Math.max(bl.from, a)), r = x(Math.min(bl.to, b));
+        if (bl.from > a) svg += `<line x1="${l}" x2="${l}" y1="${m.t - 14}" y2="${base}"/>`;
+        if (r - l > 8 * bl.state.length) svg += `<text x="${(l + r) / 2}" y="${m.t - 8}" text-anchor="middle">${bl.state}</text>`;
+      }
+      svg += `</g><g clip-path="url(#pf-clip)">`;
+      svg += `<path class="area-todo" d="${area(vis)}"/><path class="line-todo" d="${line(vis)}"/>`;
+      for (const [ra, rb] of stats.completed_ranges) {
+        if (rb < a || ra > b) continue;
+        const seg = vis.filter((p) => p[0] >= ra && p[0] <= rb);
         if (seg.length > 1) svg += `<path class="area-done" d="${area(seg)}"/><path class="line-done" d="${line(seg)}"/>`;
       }
-      svg += `<line class="cross" id="pf-cross" x1="0" x2="0" y1="${m.t}" y2="${y(0)}" visibility="hidden"/>`;
+      svg += `</g>`;
+      svg += `<rect class="sel" id="pf-sel" x="0" y="${m.t}" width="0" height="${base - m.t}" visibility="hidden"/>`;
+      svg += `<line class="cross" id="pf-cross" x1="0" x2="0" y1="${m.t}" y2="${base}" visibility="hidden"/>`;
       svg += `<circle class="dot" id="pf-dot" r="4" cx="0" cy="0" visibility="hidden"/></svg>`;
       host.innerHTML = svg;
       geom = { W, m, x, y };
+
+      // controls and readout
+      $("pf-range").textContent = zoomed()
+        ? `Miles ${fmt(a)}–${fmt(b)} (${fmt(b - a)} mi)${stateSpan(a, b)}`
+        : "Whole trail. Drag across the profile to zoom in.";
+      $("pf-out").disabled = $("pf-reset").disabled = !zoomed();
+      $("pf-in").disabled = b - a <= MIN_SPAN + 0.01;
+      $("pf-left").disabled = !zoomed() || a <= 0;
+      $("pf-right").disabled = !zoomed() || b >= L_MI;
     }
+
+    const stateSpan = (a, b) => {
+      const names = statesBetween(a, b);
+      if (!names.length) return "";
+      return ` · ${names.length > 3 ? `${names[0]} to ${names[names.length - 1]}` : names.join(", ")}`;
+    };
+
+    // Mile under a pointer x position (clamped to the plot).
+    function mileAt(clientX) {
+      const { W, m } = geom;
+      const px = clientX - host.getBoundingClientRect().left;
+      const f = Math.max(0, Math.min(1, (px - m.l) / (W - m.l - m.r)));
+      return view.a + f * (view.b - view.a);
+    }
+
+    function setView(a, b, { fitMap = true } = {}) {
+      let span = Math.max(MIN_SPAN, Math.min(L_MI, b - a));
+      a = Math.max(0, Math.min(L_MI - span, (a + b) / 2 - span / 2));
+      view = { a, b: a + span };
+      leave();
+      drawProfile();
+      if (!fitMap) return;
+      if (zoomed()) map.flyToBounds(L.latLngBounds(slice(view.a, view.b)), { padding: [30, 30], duration: 0.6 });
+      else map.flyToBounds(trailBounds, { padding: [20, 20], duration: 0.6 });
+    }
+    const zoomBy = (k, center = (view.a + view.b) / 2) => {
+      const span = (view.b - view.a) * k;
+      const f = (center - view.a) / (view.b - view.a);       // keep `center` under the same spot
+      setView(center - f * span, center - f * span + span);
+    };
+    const pan = (dir) => setView(view.a + dir * (view.b - view.a) / 2, view.b + dir * (view.b - view.a) / 2);
 
     function hover(ev) {
       if (!geom) return;
-      const rect = host.getBoundingClientRect();
-      const px = ev.clientX - rect.left;
-      const { W, m, x, y } = geom;
-      const mile = Math.max(0, Math.min(stats.trail_length, ((px - m.l) / (W - m.l - m.r)) * stats.trail_length));
-      const i = Math.min(pts.length - 1, Math.round(mile / (profile.step_mi || 0.25)));
-      const [pm, ft] = pts[i];
+      const { x, y } = geom;
+      const mile = mileAt(ev.clientX);
+      const [pm, ft] = pts[Math.min(pts.length - 1, Math.round(mile / step))];
       const cross = host.querySelector("#pf-cross"), dot = host.querySelector("#pf-dot");
       cross.setAttribute("x1", x(pm)); cross.setAttribute("x2", x(pm)); cross.setAttribute("visibility", "visible");
       dot.setAttribute("cx", x(pm)); dot.setAttribute("cy", y(ft)); dot.setAttribute("visibility", "visible");
@@ -344,7 +402,7 @@
       } else {
         html += `<br><span class="muted">Not hiked yet</span>`;
       }
-      showTip(html, ev.clientX, rect.top + y(ft));
+      showTip(html, ev.clientX, host.getBoundingClientRect().top + y(ft));
       marker.setLatLng(atMile(pm));
       if (!map.hasLayer(marker)) marker.addTo(map);
     }
@@ -354,10 +412,52 @@
       host.querySelector("#pf-dot")?.setAttribute("visibility", "hidden");
       if (map.hasLayer(marker)) map.removeLayer(marker);
     }
+
+    // Drag across the profile to zoom into that stretch. A short press is a
+    // tap (shows the readout), so touch screens get both.
+    let drag = null;
+    host.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      drag = { x0: ev.clientX, m0: mileAt(ev.clientX), id: ev.pointerId, moved: false };
+      hover(ev);
+    });
+    host.addEventListener("pointermove", (ev) => {
+      if (!drag || ev.pointerId !== drag.id) return hover(ev);
+      if (!drag.moved && Math.abs(ev.clientX - drag.x0) < 6) return hover(ev);
+      if (!drag.moved) { drag.moved = true; host.setPointerCapture(ev.pointerId); leave(); }
+      const { x } = geom;
+      const m1 = mileAt(ev.clientX);
+      const sel = host.querySelector("#pf-sel");
+      sel.setAttribute("x", x(Math.min(drag.m0, m1)));
+      sel.setAttribute("width", Math.abs(x(m1) - x(drag.m0)));
+      sel.setAttribute("visibility", "visible");
+      showTip(`Zoom to miles ${fmt(Math.min(drag.m0, m1))}–${fmt(Math.max(drag.m0, m1))}`, ev.clientX, host.getBoundingClientRect().top + 30);
+    });
+    const endDrag = (ev) => {
+      if (!drag || ev.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      if (!d.moved) return;
+      hideTip();
+      const m1 = mileAt(ev.clientX);
+      if (ev.type === "pointerup" && Math.abs(m1 - d.m0) > (view.b - view.a) / 200) setView(Math.min(d.m0, m1), Math.max(d.m0, m1));
+      else drawProfile();
+    };
+    host.addEventListener("pointerup", endDrag);
+    host.addEventListener("pointercancel", endDrag);
+    host.addEventListener("pointerleave", () => { if (!drag) leave(); });
+    host.addEventListener("dblclick", (ev) => zoomBy(2, mileAt(ev.clientX)));
+
+    $("pf-in").addEventListener("click", () => zoomBy(0.5));
+    $("pf-out").addEventListener("click", () => zoomBy(2));
+    $("pf-left").addEventListener("click", () => pan(-1));
+    $("pf-right").addEventListener("click", () => pan(1));
+    $("pf-reset").addEventListener("click", () => setView(0, L_MI));
+
+    // Zoom the profile to a hiked stretch when one is clicked on the map.
+    doneLayers.forEach((d) => d.hit.on("click", () => setView(d.a - 2, d.b + 2, { fitMap: false })));
+
     drawProfile();
-    host.addEventListener("pointermove", hover);
-    host.addEventListener("pointerdown", hover);
-    host.addEventListener("pointerleave", leave);
     let rt;
     window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawProfile, 150); });
   }

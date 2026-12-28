@@ -155,7 +155,7 @@ h1, h2, p { margin: 0; }
 .state-table th { color: var(--text-secondary); font-weight: 500; }
 
 /* Elevation profile */
-.profile { position: relative; width: 100%; height: 240px; touch-action: pan-y; }
+.profile { position: relative; width: 100%; height: 240px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .profile svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .profile .grid line { stroke: var(--grid); stroke-width: 1; }
 .profile .axis text, .profile .states text { fill: var(--text-secondary); font-size: 11px; }
@@ -228,3 +228,17 @@ h1, h2, p { margin: 0; }
 .sec-table .photo-link:focus-visible { outline: 2px solid var(--done); outline-offset: 2px; }
 .sec-table tr.sec-row td { vertical-align: middle; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Elevation profile zoom */
+.profile .sel { fill: var(--done); fill-opacity: 0.15; stroke: var(--done); stroke-width: 1; }
+.pf-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 6px; }
+.pf-range { margin: 0; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pf-zoom { display: flex; gap: 4px; }
+.pf-zoom button {
+  min-width: 32px; height: 30px; padding: 0 8px; font: inherit; font-size: 14px; line-height: 1;
+  color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+}
+.pf-zoom button:hover:not(:disabled) { border-color: var(--text-secondary); }
+.pf-zoom button:disabled { opacity: 0.4; cursor: default; }
+.pf-zoom button:focus-visible { outline: 2px solid var(--done); outline-offset: 2px; }
+.pf-zoom .pf-reset { font-size: 13px; }
