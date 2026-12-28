@@ -32,8 +32,10 @@
   $("t-left").textContent = fmt(stats.miles_remaining);
   $("t-sections").textContent = fmt0(stats.sections);
   $("t-days").textContent = fmt0(stats.trail_days);
-  // Time per mile, from moving time on GPS-tracked days (the only days with a clock).
-  $("t-pace").textContent = (stats.tracked && pace(stats.tracked.avg_moving_mph)) || "–";
+  // Trail miles still needed to have covered half the trail (by mile markers).
+  const toHalf = stats.trail_length / 2 - stats.trail_miles_covered;
+  if (toHalf > 0) $("t-half").textContent = fmt(toHalf);
+  else { $("t-half-label").textContent = "Halfway"; $("t-half").textContent = "✓ Passed"; }
   $("t-avgsec").textContent = fmt(stats.avg_section_miles);
   $("t-longest").textContent = fmt(stats.longest_section_miles);
 
