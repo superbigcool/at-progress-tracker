@@ -116,7 +116,7 @@
  },
  {
   "id": "xlsx-2026-05-22",
-  "start_date": "2026-05-16",
+  "start_date": "2026-05-15",
   "end_date": "2026-05-17",
   "states": "PA",
   "direction": "S",
@@ -128,7 +128,7 @@
   "video": null,
   "instagram": "https://www.instagram.com/p/DYdWDPDlMxh/",
   "photo": "media/ig/DYdWDPDlMxh.jpg",
-  "calendar_days": 2,
+  "calendar_days": 3,
   "hiking_days": 3,
   "miles_per_day": 13.0,
   "tracked_days": 3,
